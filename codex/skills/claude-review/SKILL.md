@@ -88,8 +88,9 @@ Notes:
   that works, a long review with no final prose is probably just buffering or an
   in-progress review, not a login failure.
 - **Model:** pinned to `--model opus` so the reviewer is always Claude's strong
-  model regardless of the user's day-to-day default. `opus` is an alias that
-  tracks the latest Opus. Swap it only if the user asks for a specific model.
+  model regardless of the user's day-to-day default. `opus` is a moving alias
+  that tracks the latest Opus (currently Opus 5.6 / `claude-opus-5-6`). Swap it
+  only if the user asks for a specific model.
 - If Claude errors (not logged in, no diff, etc.), surface the raw error and
   stop — don't fabricate findings.
 - `Bash` is whitelisted so Claude can run `git`; the prompt constrains it to

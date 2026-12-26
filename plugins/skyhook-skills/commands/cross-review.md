@@ -14,18 +14,18 @@ not by editing commands.
 ## Step 1 — Resolve the reviewer + model
 Pick in this order (first wins):
 1. **Directive in `$ARGUMENTS`** — `codex` / `cursor` / `agy` (or `gemini`,
-   which maps to `agy`; plus `use <model>` / a bare model id like `gpt-6.2-sol`
+   which maps to `agy`; plus `use <model>` / a bare model id like `gpt-6.3-astra`
    or `gemini-4-neon-high`).
 2. **Env** — `SKYHOOK_REVIEWER` (`codex|cursor|agy`), `SKYHOOK_REVIEW_MODEL`.
 3. **Config file** — `~/.claude/skyhook-skills.json`, fields `reviewer` + `model`
    (read it: `cat ~/.claude/skyhook-skills.json 2>/dev/null`).
-4. **Default** — reviewer `codex`; model per reviewer: codex → **`gpt-6.2-sol`**
-   (the latest Sol tier — Codex has no moving `sol` alias, so bump this id when a
-   newer Sol ships), cursor → `gpt-5.6-high`, agy → **`gemini-4-neon-high`**
-   (only used when explicitly requested via directive, env, or config — never as
-   an implicit default).
+4. **Default** — reviewer `codex`; model per reviewer: codex → **`gpt-6.3-astra`**
+   (the latest Astra tier — do not use Sol; Codex has no moving `astra` alias,
+   so bump this id when a newer Astra ships), cursor → `gpt-5.6-high`, agy →
+   **`gemini-4-neon-high`** (only used when explicitly requested via directive,
+   env, or config — never as an implicit default).
 
-Announce what you resolved, e.g. `### 🔁 CROSS-REVIEW · codex (gpt-6.2-sol)`.
+Announce what you resolved, e.g. `### 🔁 CROSS-REVIEW · codex (gpt-6.3-astra)`.
 
 ## Step 2 — Resolve scope
 Default: branch vs `main` (`git diff main...HEAD` + uncommitted). `--base <ref>` /
