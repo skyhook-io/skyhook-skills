@@ -7,12 +7,14 @@ Built by [Skyhook](https://skyhook.io) for building [Radar](https://github.com/s
 ## What you get
 
 **The loop**
-- **`/autodev [--auto] <task>`** — full autopilot: plan → implement → review → PR → converge, end-to-end, stopping only at real decisions. Default mode gates on the plan before coding; `--auto` makes product calls itself (logging assumptions) and stops only for an irreversible-action ceiling. A run ends with a **done audit** against an explicit definition of done on the PR's final commit — ask fully delivered, final code reviewed, `/product-review` passed for user-visible work, exercised as a user, CI green, zero unaddressed PR comments — and reports `done`, `waiting on you`, `not done`, or `blocked`.
+- **`/autodev [--auto] <task>`** — full autopilot: plan → implement → review → PR → converge, end-to-end, stopping only at real decisions. Default mode gates on the plan before coding; `--auto` makes product calls itself (logging assumptions) and stops only for an irreversible-action ceiling. Uses a **Rigor Escalation Matrix** so substantial work automatically triggers `/product-review` (re-checked after bot fixes), `/interface-scorecard`, `/devils-advocate`, multi-reviewer final-head sign-off, and live-fixture testing in designated non-prod test environments. Ends with a **done audit** on the final commit and reports `done`, `waiting on you`, `not done`, or `blocked`.
 - **`/plan-loop`** — draft a plan, cross-review it with the *other* model, triage the critique skeptically, iterate, gate.
 - **`/review-loop`** — proactively review the current code (self + cross-model), triage, fix, update the PR — loop until clean.
 
 **Review & critique** (three altitudes — *right thing* → *earning its keep* → *correct*)
-- **`/product-review`** — questions *what* to build and *how* users perceive it: premise, top user journeys (ranked 0–10), UX shape, comprehension, states, AI-slop. Borrows forcing-function patterns from [gstack](https://github.com/garrytan/gstack) and [OneRedOak](https://github.com/OneRedOak/claude-code-workflows) + a journey-ranking + non-expert-comprehension lens.
+- **`/product-review`** — questions *what* to build and *how* users perceive it: premise, top user journeys (ranked 0–10), UX shape, comprehension & operator-copy usability (progressive disclosure, zero reviewer-footnote prose or internal leaks), states, AI-slop. Borrows forcing-function patterns from [gstack](https://github.com/garrytan/gstack) and [OneRedOak](https://github.com/OneRedOak/claude-code-workflows) + a journey-ranking + non-expert-comprehension lens.
+- **`/devils-advocate`** — adversarial design review: fans out skeptical cross-model slice reviewers to attack a large design or multi-PR change, then triages every report against real code and docs.
+- **`/interface-scorecard`** — scores every type, field, JSON key, enum value, exported function, and parameter on need, name, and doc — independently by two models — before a wire or public API contract becomes permanent.
 - **`/review`**, **`/simple`** (anti-over-engineering), **`/triage-findings`**, **`/fix-findings`**.
 
 **External contributions**
@@ -23,7 +25,7 @@ Built by [Skyhook](https://skyhook.io) for building [Radar](https://github.com/s
 Both default to review and recommendations; posting and contributor-branch changes need explicit authorization. They follow the project's documented scope rather than assuming a particular product policy.
 
 **Cross-model review**
-- **`/cross-review`** — runs a review by the configured secondary model — **Codex or Cursor** (plus **Antigravity CLI (`agy`)** opt-in when explicitly requested) — prints it verbatim, then triages it skeptically (never auto-accepts). Pick the reviewer via `~/.claude/skyhook-skills.json` (`{"reviewer":"codex|cursor|agy","model":"…"}`), the `SKYHOOK_REVIEWER` env var, or a `consult cursor` / `consult codex` / `consult agy` directive. `/codex-review` forces Codex.
+- **`/cross-review`** — runs a review by the configured secondary model family — **Codex, Claude, or Cursor** (plus **Antigravity CLI (`agy`)** opt-in when explicitly requested) — prints it verbatim, then triages it skeptically (never auto-accepts). Pick the reviewer via `~/.claude/skyhook-skills.json` (`{"reviewer":"codex|claude|cursor|agy","model":"…"}`), the `SKYHOOK_REVIEWER` env var, or a `consult codex|claude|cursor|agy` directive. `/codex-review` forces Codex.
 
 **PR**
 - **`/pr`**, **`/fix-pr`**, **`/fix-pr-loop`** (reacts to CI + bot reviewers until converged: reads every feedback surface — review threads, review bodies, PR comments bots edit in place, check-run output — waits for reviewers to settle on the final commit, and resolves or answers every thread).
@@ -31,7 +33,7 @@ Both default to review and recommendations; posting and contributor-branch chang
 
 **Hand it over**
 - **`/handoff [work order] <task>`** — writes a self-contained prompt for a fresh agent (a new Claude or Codex session, a teammate, a delegated worker) and copies it to the clipboard. Defaults to a discussion prompt that asks the receiver to review independently first; `work order` produces a spec with exact proof and an explicit stop-and-report exit for every hard rule.
-- **`/review-packet [pr|set|design|research] [focus]`** — packages work for guided review: a document that first explains the change from first principles (the problem, how it works, why this design, alternatives and costs), then puts the evidence for every claim beside it and ends with the calls the reviewer has to make. Claude publishes an artifact; Codex publishes through Sites. Ask for local-only output to get self-contained HTML with embedded evidence (no PDF). If publishing is unavailable, the skill hands over HTML and explains the gap. Cursor defaults to local HTML. Built for large PRs, PR *sets*, rendered UI, and design or research proposals — the cases where review otherwise means scrolling a diff and taking your word for it.
+- **`/review-packet [pr|set|design|research] [local|html|md|publish] [focus]`** — packages work for fast, guided human review: right-sized context (never padded to fill a template), visual evidence and aides picked to fit the change (cropped before/after screenshots, diagrams, side-by-side payloads, matrices), honest gaps, and open calls at the end. Defaults to a self-contained local HTML file for most PRs (concise Markdown if small and purely textual; hosted Claude Artifact or Codex Site when explicitly asked to share/publish). Default ON in `/autodev` for nontrivial PRs.
 
 **Research**
 - **`/competitive-research [implementation|product|positioning|hybrid] [focus]`** — investigates how comparable products handle the active decision using primary evidence: OSS source and tests for implementation details, official product material for UX/features, or current first-party pages for positioning. Compares the tradeoffs with the current approach and recommends what to keep, adopt, hybridize, or defer.
@@ -83,9 +85,9 @@ not create two copies.
 
 The Claude plugin exposes the full command catalog. Codex and Cursor expose the
 companion entry points `autodev`, `plan-loop`, `review-loop`, `product-review`,
-`claude-review`, `competitive-research`, `review-packet`, `handoff`,
-`external-pr-review`, `external-issue-triage`, `retro`, `gpra`, and `diagram`; those skills use the shared
-canonical commands internally.
+`devils-advocate`, `interface-scorecard`, `claude-review`, `competitive-research`,
+`review-packet`, `handoff`, `external-pr-review`, `external-issue-triage`, `retro`,
+`gpra`, and `diagram`; those skills use the shared canonical commands internally.
 
 | Agent | Distribution | Invoke a skill |
 |---|---|---|
@@ -211,10 +213,11 @@ No `/qa`? The loops fall back to plain build/test detection.
 ## Prerequisites & optional integrations
 
 - **`/cross-review` reviewers** (pick via `~/.claude/skyhook-skills.json`, `SKYHOOK_REVIEWER`, or a `consult <x>` directive):
-  - **codex** — needs the official [`codex` plugin](https://github.com/openai/codex-plugin-cc) (`/plugin marketplace add openai/codex-plugin-cc`); defaults to `gpt-6.3-astra`, the latest Astra tier (do not use Sol).
-  - **cursor** — needs the [Cursor CLI](https://cursor.com) (`cursor-agent`) logged in, or `CURSOR_API_KEY` set; defaults to the `gpt-5.6-high` model. For a genuine second opinion when driving from Claude, keep it on a non-Claude model.
+  - **codex** — needs the official [`codex` plugin](https://github.com/openai/codex-plugin-cc) (`/plugin marketplace add openai/codex-plugin-cc`) or `codex` CLI; defaults to `gpt-6.3-astra`, the latest Astra tier (do not use Sol).
+  - **claude** — needs the `claude` CLI (default secondary reviewer from Codex); defaults to the moving `opus` alias.
+  - **cursor** — needs the [Cursor CLI](https://cursor.com) (`cursor-agent`) logged in, or `CURSOR_API_KEY` set; defaults to the `gpt-5.6-high` model (invoked in read-only `--mode ask`). Keep it on a non-Claude model when driving from Claude.
   - **agy** *(opt-in — only when explicitly requested)* — needs the [Antigravity CLI](https://antigravity.google) (`agy`) authenticated interactively; defaults to `gemini-4-neon-high`.
-- **Default models:** Claude → Codex calls pin `gpt-6.3-astra` (Astra 6.3, not Sol); Codex → Claude calls pin `--model opus`, a moving alias that always resolves to the latest Opus (currently Opus 5.6 / `claude-opus-5-6`); opt-in `agy` calls pin `gemini-4-neon-high`. Codex has no moving alias for Astra, so when a newer Astra ships, bump the id in `commands/cross-review.md`, `commands/codex-review.md`, `commands/plan-loop.md`, `antigravity/skills/*/SKILL.md`, and here (`grep -rn gpt-6.3-astra`).
+- **Default models:** canonical model pins and read-only CLI recipes live in `plugins/skyhook-skills/commands/cross-review.md` (`codex` → `gpt-6.3-astra`, `claude` → `opus`, `cursor` → `gpt-5.6-high`, opt-in `agy` → `gemini-4-neon-high`). Bumping Astra touches only `commands/cross-review.md`, `commands/codex-review.md`, and here (`grep -rn gpt-6.3-astra`); `opus` is a moving alias referenced in `commands/cross-review.md` and `codex/skills/claude-review/SKILL.md`.
 - **Codex → Claude** (the `claude-review` Codex skill) needs the `claude` CLI. On macOS, run it un-sandboxed so it can read Keychain auth, and (if Codex's guardian blocks the export) add a narrow `[auto_review]` allowance in `~/.codex/config.toml`. Long reviews should use streamed JSON and the final `result` field; plain `claude -p` can look idle while it is still reading/thinking.
 - **`/review --deep`** uses the [`pr-review-toolkit`](https://github.com/anthropics/claude-plugins-official) plugin if installed (optional).
 

@@ -1,3 +1,7 @@
+---
+description: Rebase the current branch over the remote default branch with autostash (never auto-resolves conflicts; force-pushes only after confirmation)
+---
+
 # Git Pull Rebase Autostash (GPRA)
 
 Perform a "git pull rebase autostash" operation - rebase my current work over the remote default branch.

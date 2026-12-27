@@ -1,3 +1,7 @@
+---
+description: Triage review findings from the conversation and apply confirmed fixes cleanly
+---
+
 # Fix Review Findings
 
 Process the review findings from the conversation above and fix valid issues.
@@ -30,6 +34,7 @@ For each issue, work through this checklist:
 - If valid, what's the right fix?
 - Is the suggested fix appropriate, or is there a better approach?
 - Does fixing this introduce other issues or unnecessary complexity?
+- Follow `/triage-findings` Fix Evaluation rules (weigh narrowing alongside guarding, and protect primary UI copy from edge-case bloat while preserving the accuracy and safety floor).
 
 ## Step 3: Produce Triage Summary
 
@@ -42,7 +47,7 @@ Verdicts:
 
 ## Step 4: Apply Fixes
 
-Immediately proceed to fix all issues marked as "Fix" in the triage summary. Do not ask for confirmation - just make the changes.
+Immediately proceed to fix all issues marked as "Fix" in the triage summary. Do not ask for confirmation - just make the changes. *(Do not run this step when the calling workflow is in `review only` or plan-critique mode.)*
 
 **Bugs of-a-kind cluster — fix the pattern, not just the reported site.** When a finding is a *kind* of bug (a wrong call shape, a missing guard, an unsafe unwrap), grep the codebase for the same pattern before calling it fixed. Patching only the flagged line leaves the same bug at the sibling sites — the next reviewer just re-flags them. Fix every instance; if you deliberately leave one, say why.
 

@@ -32,18 +32,21 @@ git log --oneline main..HEAD 2>/dev/null | head -20
 git rev-parse HEAD
 ```
 
-- no argument → review the branch diff against `main` (fall back to `master`,
-  then the default upstream if `main` is absent)
+- no argument → review the **whole branch plus uncommitted work**: committed
+  branch diff against `main` (fall back to `master`, then the default upstream
+  if `main` is absent) **plus** staged, unstaged, and relevant untracked changes
 - `uncommitted` / `wip` → review staged + unstaged + untracked changes
 - a hex sha → review just that commit
 - anything else → treat it as the base branch name
 
 State the resolved scope and exact reviewed ref/SHA before invoking Claude:
-branch reviews use `HEAD`, commit-scope reviews use the requested commit SHA,
-and uncommitted/WIP reviews use `HEAD` plus the dirty worktree. Claude's verdict
-applies only to that reviewed ref plus any uncommitted changes included in scope.
-If you later amend, commit, or push fixes, do not say Claude reviewed the final
-head unless you reran Claude on that new head.
+branch reviews use `HEAD` plus any uncommitted working-tree changes present,
+commit-scope reviews use the requested commit SHA, and uncommitted/WIP reviews
+use `HEAD` plus the dirty worktree. Claude's verdict applies only to that
+reviewed ref plus any uncommitted changes included in scope. If you later amend,
+commit, or push fixes, do not say Claude reviewed the final head unless you
+reran Claude on that new head (or carried forward prior full-scope sign-off over
+a documented non-behavioral delta per `review-loop.md`).
 
 ## Step 2 — Run Claude's review (headless)
 
@@ -55,17 +58,36 @@ Final rounds use an adversarial review of the full scope, not "verify these
 fixes." Run the review through the documented command; a hand-written prompt is
 where framing creeps in.
 
-Invoke Claude Code in print mode with a read-only review prompt. Whitelist only
-read/search/git tools so the review can't mutate the tree. Build the
-`<SCOPE>` clause from Step 1 (e.g. "this branch vs main", "the uncommitted
-changes", "commit <sha>"). Preserve any user-specified focus or scenario matrix
-in the prompt; do not collapse it into generic "review this PR" wording.
+Invoke Claude Code in strictly read-only print mode. Generate the exact diff
+in the parent **for the resolved Step 1 scope** (aborting on any `git` error
+via `set -euo pipefail`) so Claude needs **zero `Bash` access**, ignores
+user/project settings (`--restricted`), and skips all MCP servers
+(`--strict-mcp-config`). Build the `<SCOPE>` clause from Step 1 (e.g. "this
+branch vs main plus uncommitted changes", "the uncommitted changes", "commit
+<sha>") and preserve any user-specified focus or scenario matrix in the prompt
+— do not collapse it into generic "review this PR" wording:
 
 ```bash
-claude -p "You are doing a READ-ONLY code review. Do NOT modify files, do NOT run builds or tests, do NOT commit. Use git to inspect <SCOPE> (e.g. 'git diff main...HEAD'), read the changed files, and report findings. FIRST judge the whole change at altitude: is this the right thing to build, is the design/approach sound (architecture, abstractions, and for UI the layout + user journey), and is the practical risk/blast radius understood and mitigated by tests or guardrails — a clean implementation of the wrong thing is still wrong, so raise design/intent/risk problems first and loudest. THEN find correctness bugs, security issues, silent failures, race conditions, logic errors, and breaking API changes in the changed code. For each finding give: severity, file:line, what actually breaks, and a concrete fix. Skip pure style nits. Output a concise numbered findings list." \
+set -euo pipefail
+REVIEW_DIR="$(mktemp -d)"
+# Pick the diff command matching the resolved Step 1 scope:
+# 1. Default (whole branch vs <base> + uncommitted):
+{ git diff <base>...HEAD && git diff --cached && git diff; } > "$REVIEW_DIR/diff.patch"
+git ls-files --others --exclude-standard > "$REVIEW_DIR/untracked.txt"
+# 2. Uncommitted / WIP only:
+# { git diff --cached && git diff; } > "$REVIEW_DIR/diff.patch"
+# git ls-files --others --exclude-standard > "$REVIEW_DIR/untracked.txt"
+# 3. Single commit <sha> (run Claude from a detached worktree at <sha> so file reads match):
+# git show <sha> > "$REVIEW_DIR/diff.patch"
+
+claude -p "You are doing a READ-ONLY code review of <SCOPE>. Read $REVIEW_DIR/diff.patch (and $REVIEW_DIR/untracked.txt if present) plus the full changed files in the repo, and report findings. Preserve any requested focus areas or scenario matrix: <FOCUS_OR_SCENARIOS>. FIRST judge the whole change at altitude: is this the right thing to build, is the design/approach sound (architecture, abstractions, and for UI the layout + user journey), and is the practical risk/blast radius understood and mitigated by tests or guardrails — a clean implementation of the wrong thing is still wrong, so raise design/intent/risk problems first and loudest. THEN find correctness bugs, security issues, silent failures, race conditions, logic errors, breaking API changes, and user-facing copy usability issues (per /product-review §4 and /triage-findings: flag walls of text, reviewer-footnote prose, or internal leaks while preserving an accuracy and irreversible-risk safety floor — suggest progressive disclosure or separate agent/API copy rather than stuffing rare caveats inline into primary UI text). For each finding give: severity, file:line, what actually breaks, and a concrete fix. Skip pure style nits. Output a concise numbered findings list." \
   --model opus \
-  --permission-mode default \
-  --allowedTools Read Grep Glob Bash \
+  --restricted \
+  --strict-mcp-config \
+  --permission-mode dontAsk \
+  --tools "Read,Grep,Glob" \
+  --allowedTools "Read" "Grep" "Glob" \
+  --add-dir "$REVIEW_DIR" \
   --no-session-persistence \
   --output-format stream-json \
   --include-partial-messages \
@@ -87,15 +109,18 @@ Notes:
   `claude -p "Return exactly OK." --model opus --no-session-persistence`. If
   that works, a long review with no final prose is probably just buffering or an
   in-progress review, not a login failure.
-- **Model:** pinned to `--model opus` so the reviewer is always Claude's strong
-  model regardless of the user's day-to-day default. `opus` is a moving alias
-  that tracks the latest Opus (currently Opus 5.6 / `claude-opus-5-6`). Swap it
-  only if the user asks for a specific model.
+- **Model:** pinned to `--model opus` (matching `/cross-review`) so the reviewer
+  is always Claude's strong model regardless of the user's day-to-day default.
+  Swap it only if the user asks for a specific model (and if driving from Cursor
+  on Claude, pick a non-Claude reviewer instead).
 - If Claude errors (not logged in, no diff, etc.), surface the raw error and
   stop — don't fabricate findings.
-- `Bash` is whitelisted so Claude can run `git`; the prompt constrains it to
-  read-only. For a stricter posture, drop `Bash` and Claude reviews from the
-  files alone.
+- `--restricted --strict-mcp-config --permission-mode dontAsk` paired with
+  `--tools "Read,Grep,Glob"` and `--add-dir "$REVIEW_DIR"` removes `Bash` and
+  all code-running tools, ignores `~/.claude/settings.json` and project
+  settings, skips MCP servers, and confines read tools strictly to cwd +
+  `"$REVIEW_DIR"` — genuine read-only isolation even when running unsandboxed
+  for macOS Keychain auth. Clean up `"$REVIEW_DIR"` afterward.
 - **Auth / sandbox (important):** `claude -p` reads its login from the macOS
   **Keychain** (`Claude Code-credentials`), which Codex's sandbox can't reach — so
   it reports `Not logged in · /login` **even though Claude is fully logged in**
@@ -159,10 +184,13 @@ Verdicts: **Fix** · **Skip** · **Discuss**.
 For every **Skip**, name specifically what Claude missed (cite the file:line of
 the mitigating code). A bare "disagree" is not acceptable — show the evidence.
 
-## Step 5 — Confirm before changing anything
+## Step 5 — Confirm before changing anything (standalone only)
 
-End with a one-line scoreboard ("Claude raised N · Fix X · Skip Y · Discuss Z")
-and ask: **"Want me to apply the confirmed fixes?"**
+End with a one-line scoreboard ("Claude raised N · Fix X · Skip Y · Discuss Z").
 
-Do not edit, commit, or push as part of this skill — fixes happen only after
-the user says go.
+- **Standalone:** ask **"Want me to apply the confirmed fixes?"** — do not edit,
+  commit, or push until the user says go.
+- **Inside a parent workflow** (`review-loop`, `plan-loop`, `fix-pr-loop`, or
+  `autodev`): skip the confirmation prompt and return the verbatim findings +
+  triage dispositions to the parent workflow, which owns whether to apply fixes
+  or stop (never edit in `review only` or plan-critique mode).
