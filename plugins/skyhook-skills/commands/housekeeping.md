@@ -1,3 +1,7 @@
+---
+description: Read-only audit of local disk usage, caches, stale developer tools, and services; recommends cleanup without mutating anything unapproved
+---
+
 # Housekeeping
 
 Scan local cleanup targets and recommend actions. Do not delete, kill, uninstall, prune, reset, update, or otherwise mutate anything until the user explicitly approves a specific action.

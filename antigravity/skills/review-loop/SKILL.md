@@ -11,10 +11,10 @@ Proactively review the current code and fix it from Antigravity (`agy`).
 
 **Antigravity translations:**
 - **Self-review:** apply `../../../plugins/skyhook-skills/commands/review.md` and `../../../plugins/skyhook-skills/commands/simple.md` thoroughly.
-- **Cross-model review** (nontrivial changes only): use the `cross-review` skill (`../cross-review/SKILL.md`) to consult **Codex** or **Claude** (honor caller directives such as `consult codex` / `consult claude`, or ask which second model to use if unspecified).
+- **Cross-model review** (nontrivial changes only): use the `cross-review` skill (`../cross-review/SKILL.md`) to consult a non-`agy` reviewer (honor caller directives, or default order **Codex**, then **Claude**, announced — never stall `--auto` to ask).
 - **Product review** (UI/product-facing changes): use the `product-review` skill (`../product-review/SKILL.md`).
 - **Triage & fix:** apply `../../../plugins/skyhook-skills/commands/triage-findings.md` and `../../../plugins/skyhook-skills/commands/fix-findings.md` inline. Never auto-accept; cite `file:line` evidence on every Skip.
-- **`/qa`:** read the repo's `.claude/commands/qa.md` and follow it (fast tier while iterating; full suite once at the end, and CI on the pushed head counts).
+- **`/qa`:** read `.claude/commands/qa.md` and follow it, or fall back to detected repo build/test commands (fast tier while iterating; full suite once at the end, CI on pushed head counts).
 - **Update PR:** follow `../../../plugins/skyhook-skills/commands/pr.md` via `git` + `gh` (relevant files only, `--force-with-lease`, re-derive body from final state). No PR yet ⇒ leave commits local and say so.
 
 Narrate phases with the canonical glyph banners and end with the run-summary ledger.

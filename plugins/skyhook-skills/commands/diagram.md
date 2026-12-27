@@ -1,3 +1,7 @@
+---
+description: Create an Excalidraw architecture, flow, or sequence diagram and export it to PNG
+---
+
 Create an Excalidraw diagram and export it to PNG.
 
 ## Your task

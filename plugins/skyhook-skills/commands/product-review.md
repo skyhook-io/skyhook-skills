@@ -51,12 +51,13 @@ shape **before** evaluating execution. Work these passes:
 - Is there a simpler arrangement the user would grasp faster?
 
 ### 4. Comprehension, operator copy & progressive disclosure
-- Who's the target user (often a **non-expert** or an operator under incident stress)? Will they immediately grasp what happened, why it matters, and what action to take?
-- **Prefer usable design over "technically exhaustive" prose — with an accuracy/safety floor.** Primary copy (banners, dialogs, issue rows, control/table-header tooltips ≤15 words) should state the practical truth in 1–2 plain-English sentences without ever becoming false or hiding irreversible/data-loss risks.
-- **Flag copy bloat & progressive-disclosure failures:**
-  - Reviewer-defensive legalisms (`"does not establish / prove / guarantee"`), inline methodology essays, or upstream version matrices that belong behind a collapsed disclosure or info tooltip.
+- Who's the target user (often a **non-expert** or an operator under incident stress)? Will they immediately grasp what happened, why it matters, what happens when they click, and what action to take?
+- **Prefer usable design over "technically exhaustive" prose — with an accuracy and safety floor.** Primary copy (banners, dialogs, issue rows, control/table-header tooltips) should state the practical truth clearly in plain English so the user can make the right decision — **never** hide irreversible/data-loss risks, decision-critical conditions (e.g. exact domain IDs or permission limits needed to act), or what a destructive/mutating control will do.
+- **Flag both missing actionable context and copy bloat / progressive-disclosure failures:**
+  - Missing consequences or ambiguous action labels (unclear what happens on click, hidden permission/scope requirements, vague errors that omit the next step).
+  - Reviewer-defensive legalisms (`"does not establish / prove / guarantee"`), inline methodology essays, or rare edge-case/version caveats that belong behind a collapsed disclosure or **info popover** (not stuffed into primary copy or short control tooltips).
   - Internal/plumbing leaks in user-facing UI: agent/tool names, internal API flags or raw HTTP routes, third-person `"the caller"`, client/cache internals, or app-internal enum codes (keep standard domain-native terms users expect and search for as-is).
-  - Contradictory status/badge pairs or >2 stacked full-width banners above content.
+  - Contradictory status/badge pairs; treat >~15-word control tooltips or >2 stacked full-width banners as warning signals to simplify, not rigid rules — judge by whether the target user can decide quickly and accurately.
 
 ### 5. States & robustness
 - Enumerate **loading / empty / error / partial / edge** explicitly. What does the

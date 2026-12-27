@@ -1,3 +1,7 @@
+---
+description: Stage relevant files, verify checks, push with --force-with-lease, and open or update a pull request with a title and body derived from the full diff
+---
+
 # Create PR
 
 Prepare and create a pull request for recent changes.

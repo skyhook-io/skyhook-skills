@@ -1,3 +1,7 @@
+---
+description: Simplicity and anti-over-engineering audit — flags dead weight, speculative abstractions, useless tests, and dead exports
+---
+
 # Simple
 
 Audit a PR for code that isn't earning its keep — over-engineering, speculative abstractions, useless tests, dead exports. **Not** bug-hunting, **not** style, **not** "should add tests." The bar is *"is this actually right and clearly better?"*

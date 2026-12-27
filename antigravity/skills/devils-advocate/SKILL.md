@@ -5,5 +5,5 @@ description: Adversarial design review — fan out skeptical cross-model reviewe
 
 Read `../../../plugins/skyhook-skills/commands/devils-advocate.md` relative to this skill's directory and follow it.
 
-- From Antigravity, fan out reviewers across other model families — **Codex** (`gpt-6.3-astra`, stdin redirected) and/or **Claude** (`opus`, unsandboxed on macOS for Keychain auth) — or include Antigravity `research`/`self` subagents alongside external reviewers when split coverage is requested.
+- From Antigravity, fan out reviewers across other model families — **Codex** (stdin redirected) and/or **Claude** (unsandboxed on macOS for Keychain auth), using the default models and CLI invocations in `../../../plugins/skyhook-skills/commands/cross-review.md` — or include Antigravity `research`/`self` subagents alongside external reviewers when split coverage is requested.
 - Triage every report yourself against the real code and docs; never auto-accept or dismiss without evidence.

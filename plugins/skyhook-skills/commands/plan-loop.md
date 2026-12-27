@@ -45,45 +45,37 @@ plan conventions:
 
 ## Step 2 — Cross-review with the other agent (nontrivial plans)
 
-Hand the plan to Codex for an independent critique — it has no stake in your
-draft. Foreground, long timeout.
-
-**Redirect stdin or `codex exec` hangs.** `codex exec` appends piped stdin to the
-prompt as a `<stdin>` block; under a non-interactive shell (agent tools, CI) the
-inherited stdin is an open pipe that never EOFs, so it blocks forever at
-"Reading additional input from stdin...". Always give it stdin explicitly. Write
-the plan to a file and feed it as the `<stdin>` block — this fixes the hang AND
-avoids argv-quoting issues with backticks / `$` in the plan:
+Hand the plan to the configured secondary reviewer (per `/cross-review` —
+independence, defaults, model pins, read-only flags, auth, and opt-in `agy`
+rules all live there). Write the plan (with a revision header) to a per-run temp
+directory (`PLAN_DIR="$(mktemp -d)"`, `"$PLAN_DIR/plan.md"`) so parallel runs
+never collide, and run foreground with a long timeout:
 
 ```bash
-# Plan text already written to plan.md
-codex exec -m gpt-6.3-astra "Critique this implementation plan as a skeptical senior engineer. FIRST challenge the premise: is this the right thing to build and the right approach, or is there a fundamentally simpler/different design? Then find flawed assumptions, missing steps, hidden complexity, and risks. Don't just check internal consistency — question whether the whole direction is correct. Before agreeing anything is unused, search open PR branches too. Be specific; challenge it, don't rewrite it. The plan is in the <stdin> block." < plan.md
+# Shared prompt (every reviewer reads "$PLAN_DIR/plan.md" explicitly; confirm the plan revision in output):
+# "Read $PLAN_DIR/plan.md and critique this implementation plan as a skeptical senior engineer.
+#  FIRST challenge the premise: is this the right thing to build and the right approach, or is
+#  there a fundamentally simpler/different design? Then find flawed assumptions, missing steps,
+#  hidden complexity, and risks. Before agreeing anything is unused, search open PR branches too.
+#  Be specific; challenge it, don't rewrite it. Name the plan revision you reviewed."
+
+# Codex (always redirect stdin `< /dev/null`, or codex exec hangs)
+codex exec -m "<codex-model>" --effort high -s read-only "<shared prompt>" < /dev/null
 ```
 
-(Prompt-only, no plan file? Still redirect: `codex exec -m gpt-6.3-astra "…" < /dev/null`.)
-
-Always pin `-m gpt-6.3-astra`, the latest Astra tier (do not use Sol). Codex has
-no moving `astra` alias, so bump this id when a newer Astra ships. Plan critique
-is deep reasoning, so `high`+ effort is recommended: set it in
-`~/.codex/config.toml` or per call with `-c model_reasoning_effort=high`.
-
-(Trivial plans skip this. This is Claude→Codex, which has no export gate.)
-
-**Optional — Antigravity CLI (`agy`, only if explicitly requested):** if the
-caller explicitly asks for `consult agy` / `consult gemini` (or configures
-`SKYHOOK_REVIEWER=agy`), run `agy` headlessly against `plan.md` instead of
-Codex, defaulting to `gemini-4-neon-high`:
-```bash
-agy -p "Read plan.md and critique this implementation plan as a skeptical senior engineer. FIRST challenge the premise: is this the right thing to build and the right approach, or is there a fundamentally simpler/different design? Then find flawed assumptions, missing steps, hidden complexity, and risks. Don't just check internal consistency — question whether the whole direction is correct. Before agreeing anything is unused, search open PR branches too. Be specific; challenge it, don't rewrite it." \
-  --model gemini-4-neon-high --sandbox --settings '{"toolPermission":"proceed-in-sandbox","enableTerminalSandbox":true}' --disable-slash-commands --output-format text --print-timeout 10m
-```
+For Claude, Cursor, or opt-in `agy`, pass the exact same shared prompt referencing
+`"$PLAN_DIR/plan.md"` through their read-only invocation recipes in
+`/cross-review` (verify exit status before accepting output). Trivial plans skip
+this step.
 
 ## Step 3 — Triage the critique skeptically
 
-**Do not auto-accept Codex's feedback** — apply `/triage-findings`: verify each
-point against the actual code/reality, integrate the valid ones, reject the weak
-ones **with a stated reason**. A cross-model reviewer is often right about blind
-spots and often wrong about things already handled. You decide, with evidence.
+**Do not auto-accept the reviewer's feedback** — apply `/triage-findings`
+(returning dispositions to this loop; do **not** start editing repo code during
+plan critique): verify each point against the actual code/reality, integrate
+valid ones into the plan, and reject weak ones **with a stated reason**. A
+cross-model reviewer is often right about blind spots and often wrong about
+things already handled. You decide, with evidence.
 
 ## Step 4 — Revise & iterate
 

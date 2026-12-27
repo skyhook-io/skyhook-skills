@@ -1,103 +1,119 @@
 ---
-description: Cross-model review by the configured secondary reviewer (codex or cursor; agy opt-in when requested), printed verbatim, then triaged skeptically
-argument-hint: "[codex|cursor|agy] [--base <ref>] [focus…]   (default: configured reviewer)"
+description: Cross-model review by the configured secondary reviewer (codex, claude, cursor, or opt-in agy), printed verbatim, then triaged skeptically
+argument-hint: "[codex|claude|cursor|agy] [--base <ref>] [focus…]   (default: configured reviewer)"
 ---
 
-# Cross-Review — configured secondary reviewer
+# Cross-Review — canonical secondary reviewer & model defaults
 
-Hand the current change to a **different model** for an independent review, print
-its findings verbatim, then stress-test them (never auto-accept). The reviewer is
-**configurable** — codex or cursor by default (plus **agy** / Antigravity CLI
-when explicitly requested) — so the whole loop switches by changing one setting,
-not by editing commands.
+Hand the current change to a **different model family** for an independent
+review, print its findings verbatim, then stress-test them (never auto-accept).
+This file is the **single source of truth** for secondary-model defaults,
+read-only CLI invocation recipes, and framing rules across `/plan-loop`,
+`/review-loop`, `/devils-advocate`, `/interface-scorecard`, and `/codex-review`.
 
 ## Step 1 — Resolve the reviewer + model
-Pick in this order (first wins):
-1. **Directive in `$ARGUMENTS`** — `codex` / `cursor` / `agy` (or `gemini`,
-   which maps to `agy`; plus `use <model>` / a bare model id like `gpt-6.3-astra`
-   or `gemini-4-neon-high`).
-2. **Env** — `SKYHOOK_REVIEWER` (`codex|cursor|agy`), `SKYHOOK_REVIEW_MODEL`.
-3. **Config file** — `~/.claude/skyhook-skills.json`, fields `reviewer` + `model`
-   (read it: `cat ~/.claude/skyhook-skills.json 2>/dev/null`).
-4. **Default** — reviewer `codex`; model per reviewer: codex → **`gpt-6.3-astra`**
-   (the latest Astra tier — do not use Sol; Codex has no moving `astra` alias,
-   so bump this id when a newer Astra ships), cursor → `gpt-5.6-high`, agy →
-   **`gemini-4-neon-high`** (only used when explicitly requested via directive,
-   env, or config — never as an implicit default).
+**Independence rule (applies to directives, env, config, and defaults):** never
+select your own running host or active driving model family as the secondary
+reviewer (e.g., if Cursor is driving on Claude, pick a non-Claude reviewer/model).
 
-Announce what you resolved, e.g. `### 🔁 CROSS-REVIEW · codex (gpt-6.3-astra)`.
+Pick the **reviewer** first (first valid non-self match wins):
+1. **Directive in `$ARGUMENTS`** — `codex` / `claude` / `cursor` / `agy` (`gemini` → `agy`).
+2. **Env** — `SKYHOOK_REVIEWER`.
+3. **Config** — `~/.claude/skyhook-skills.json` (`reviewer`).
+4. **Host default:** from Claude → `codex`; from Codex → `claude`; from Antigravity (`agy`) → first available of `codex`, then `claude` (announce the choice — do not stall `--auto` to ask).
+
+Then resolve the **model** for the chosen reviewer (first match wins):
+1. Explicit model override in `$ARGUMENTS` (`use <model>` or bare model id).
+2. `SKYHOOK_REVIEW_MODEL` or config `model` — **only if** the resolved reviewer matches the env/config reviewer (never pass `codex`'s model to `claude` or `cursor` when overridden by a directive!).
+3. Default model from the table below:
+
+| Reviewer | Default model | Notes |
+|---|---|---|
+| `codex` *(default from Claude)* | **`gpt-6.3-astra`** | Latest Astra tier (do not use Sol; no moving alias — bump here when a newer Astra ships) |
+| `claude` *(default from Codex)* | **`opus`** | Moving alias tracking latest Opus |
+| `cursor` | **`gpt-5.6-high`** | Keep on a non-Claude model when driving from Claude |
+| `agy` *(opt-in only)* | **`gemini-4-neon-high`** | Only when explicitly requested via directive, env, or config — never an implicit default |
+
+Announce what resolved, e.g. `### 🔁 CROSS-REVIEW · codex (gpt-6.3-astra)`.
 
 ## Step 2 — Resolve scope
-Default: branch vs `main` (`git diff main...HEAD` + uncommitted). `--base <ref>` /
-`--commit <sha>` / `uncommitted` narrow it. Announce it.
+Default: **whole branch plus uncommitted work** — committed branch diff
+(`git diff main...HEAD`) **plus** staged, unstaged, and relevant untracked
+changes. `--base <ref>`, `--commit <sha>`, or `uncommitted` narrow it. Announce
+the exact scope and reviewed SHA before invoking the reviewer.
 
-## Step 3 — Run the reviewer (foreground, 10-min Bash timeout)
+## Step 3 — Run the reviewer (foreground, 10-min timeout)
 
 **Don't brief the reviewer with your conclusions.** Give scope and focus
 *areas*, never your summary of what the change does, why it is correct, or what
-to sign off on. Your assumptions are what is under review: an author's comment
-stating an assumption gets accepted by every reviewer who reads it as context.
-Final rounds use an adversarial review of the full scope, not "verify these
-fixes." Run the review through the documented command; a hand-written prompt is
-where framing creeps in.
+to sign off on. Final rounds use a full-scope adversarial review, not "verify
+these fixes."
 
-**codex** — via the official codex plugin's companion (scope flags only on
-`review`; focus text ⇒ `adversarial-review`):
-```bash
-SCRIPT="$(ls -t ~/.claude/plugins/cache/openai-codex/codex/*/scripts/codex-companion.mjs 2>/dev/null | head -1)"
-node "$SCRIPT" review --base <ref> --model "<model>"    # or: adversarial-review --base <ref> --model "<model>" "focus…"
-```
-- Always pass `--model` with the resolved model, so the review runs on the
-  latest Astra even when `~/.codex/config.toml` defaults to something lighter.
-  Reasoning effort still comes from the codex config (the companion has no
-  `--effort` on reviews); `high`+ is recommended for review depth. For
-  user-visible changes, include copy usability (flag walls of text, reviewer
-  footnotes, or internal leaks; suggest progressive disclosure rather than
-  inline caveats) in the `adversarial-review` focus.
+**Shared read-only review prompt** (used by CLI reviewers below):
+> *"You are doing a READ-ONLY code review. Do NOT modify files, run builds/tests, or commit. Use git to inspect `<SCOPE>` (committed branch diff plus any staged/unstaged/untracked changes unless narrowed), read the changed files, and report findings. FIRST judge at altitude: is this the right thing to build, is the design/approach sound, and is practical risk/blast radius mitigated — raise intent/design/risk problems first and loudest. THEN find correctness bugs, security issues, silent failures, races, logic errors, breaking API changes, and user-facing copy usability issues (per `/product-review` §4 and `/triage-findings`: flag walls of text, reviewer-footnote prose, or internal leaks while preserving an accuracy and irreversible-risk safety floor — suggest progressive disclosure or separate agent/API copy rather than stuffing rare caveats into primary UI text). For each finding: severity, `file:line`, what breaks, concrete fix. Skip pure style nits. Concise numbered list."*
 
-**cursor** — via the Cursor CLI, pinned to the resolved model:
-```bash
-cursor-agent -p "You are doing a READ-ONLY code review. Inspect <SCOPE> (e.g. run 'git diff main...HEAD'), read the changed files, and report findings. FIRST judge whether this is the right thing to build and the design/approach is sound (a clean implementation of the wrong thing is still wrong); THEN correctness bugs, security, silent failures, races, logic errors, breaking API, and user-facing copy usability (flag walls of text, reviewer-footnote prose, or internal leaks — suggest progressive disclosure or separate agent/API copy rather than stuffing rare caveats inline into primary UI text). For each: severity, file:line, what breaks, concrete fix. Do NOT modify files, do NOT commit. Concise numbered list." \
-  --output-format text --model "<model>" --force
-```
-- Cursor default model: **`gpt-5.6-high`**. For a genuine second opinion when
-  driving from Claude, keep it on a non-Claude model.
-- Needs Cursor auth (`cursor-agent` logged in or `CURSOR_API_KEY`). `--force` lets
-  it read files + run `git` headless; the prompt keeps it read-only.
-- If the reviewer errors (not installed / not logged in / no diff), surface it
-  verbatim and stop — don't fabricate findings.
-- If `--base` dies with `spawnSync git ENOBUFS`, the diff includes binary files
-  (images, fonts) that overflow the subprocess buffer. Narrow the diff to text
-  files, or skip git scoping with `node "$SCRIPT" task "<prompt naming the files to
-  review>"` so Codex reads the paths itself.
+Use enforced read-only modes/tool restrictions wherever the CLI supports them
+(never describe prompt-only rules as OS-enforced isolation):
 
-**agy (Antigravity CLI — only when explicitly requested)** — pinned to the
-resolved model (default **`gemini-4-neon-high`**):
-```bash
-agy -p "You are doing a READ-ONLY code review. Do NOT modify files, do NOT run builds or tests, do NOT commit. Use git to inspect <SCOPE> (e.g. 'git diff main...HEAD'), read the changed files, and report findings. FIRST judge whether this is the right thing to build and the design/approach is sound (a clean implementation of the wrong thing is still wrong); THEN correctness bugs, security, silent failures, races, logic errors, breaking API, and user-facing copy usability (flag walls of text, reviewer-footnote prose, or internal leaks — suggest progressive disclosure or separate agent/API copy rather than stuffing rare caveats inline into primary UI text). For each: severity, file:line, what breaks, concrete fix. Concise numbered list." \
-  --model "<model>" --sandbox --settings '{"toolPermission":"proceed-in-sandbox","enableTerminalSandbox":true}' --disable-slash-commands --output-format text --print-timeout 10m
-```
-- Only use `agy` when explicitly asked (`agy` / `gemini` directive,
-  `SKYHOOK_REVIEWER=agy`, or `"reviewer": "agy"` in config).
-- Needs prior interactive `agy` authentication. `--sandbox` with
-  `toolPermission: "proceed-in-sandbox"` lets read-only `git` commands run
-  headlessly inside the OS sandbox on all account types (whereas `--mode auto`
-  isn't available on business/enterprise accounts, and plain `default` mode
-  soft-denies unapproved shell commands and still exits `0`).
-- If `agy` is not installed, not authenticated, or errors, surface the error
-  verbatim and stop — don't fabricate findings.
+- **codex (from Claude, via official codex plugin):**
+  ```bash
+  SCRIPT="$(ls -t ~/.claude/plugins/cache/openai-codex/codex/*/scripts/codex-companion.mjs 2>/dev/null | head -1)"
+  node "$SCRIPT" review --base <ref> --model "<model>"                          # branch mode (mergeBase..HEAD only)
+  node "$SCRIPT" adversarial-review --base <ref> --model "<model>" "<focus…>"   # branch mode + focus prose
+  node "$SCRIPT" review --scope working-tree --model "<model>"                  # uncommitted working-tree edits
+  ```
+  **Important scope note:** `--base <ref>` reviews `mergeBase..HEAD` only and
+  **excludes** uncommitted edits; `--scope auto` on a dirty tree reviews the
+  working tree only. When both committed and uncommitted changes exist, either
+  commit first or run both `--base <ref>` and `--scope working-tree`. For
+  `--commit <sha>` (unsupported by the companion) or `spawnSync git ENOBUFS`
+  (binary files), use `codex exec` below or `node "$SCRIPT" task "<prompt>"`.
+- **codex (standalone CLI, e.g. from Antigravity, `/plan-loop`, `/devils-advocate`, `/interface-scorecard`):**
+  ```bash
+  codex exec -m "<model>" --effort high -s read-only "<prompt>" < /dev/null
+  ```
+  **Always redirect stdin** (`< /dev/null` or `< brief.md`), or `codex exec`
+  hangs. Use `-o <file>` when capturing the final message directly to a report.
+- **claude (from Codex / Antigravity):**
+  ```bash
+  claude -p "<prompt>" --model "<model>" \
+    --permission-mode dontAsk --tools "Read,Grep,Glob,Bash" \
+    --allowedTools "Read" "Grep" "Glob" "Bash(git status:*)" "Bash(git diff:*)" "Bash(git log:*)" "Bash(git show:*)" "Bash(git rev-parse:*)" "Bash(git grep:*)" \
+    --no-session-persistence --output-format stream-json --include-partial-messages --verbose
+  ```
+  Run unsandboxed on macOS so `claude -p` can read Keychain auth; **never** fall
+  back to `ANTHROPIC_API_KEY`. `--permission-mode dontAsk` with the narrowed
+  `--allowedTools` enforces read-only file/git access even unsandboxed. Monitor
+  streamed events as progress and extract the final `result` text (or use
+  `--output-format text` when redirecting directly to a report file).
+- **cursor:**
+  ```bash
+  cursor-agent -p "<prompt>" --mode ask --sandbox enabled --output-format text --model "<model>"
+  ```
+  (`--mode ask` is read-only; do **not** pass `--force` / `--yolo`.)
+- **agy (Antigravity CLI — opt-in only):**
+  ```bash
+  agy -p "<prompt>" --model "<model>" --sandbox \
+    --settings '{"toolPermission":"proceed-in-sandbox","enableTerminalSandbox":true}' \
+    --disable-slash-commands --output-format text --print-timeout 10m
+  ```
+
+If a reviewer is missing, unauthenticated, or exits non-zero, surface the error
+verbatim and stop — never fabricate findings.
 
 ## Step 4 — Print findings **verbatim**
-Reproduce the reviewer's stdout exactly, no summarizing/re-ranking:
+Reproduce the reviewer's final text inside a fenced block with no summarizing,
+rewording, or re-ranking:
 ```
 ## 🔁 <reviewer> (<model>) review — verbatim
 
-<exact stdout>
+<exact stdout / final result text>
 ```
 
 ## Step 5 — Triage skeptically (do NOT auto-accept)
-Apply `/triage-findings`: read the real code at each `file:line`, validate against
-reality, **cite evidence on every Skip**, default-skip false positives. A
-cross-model reviewer is often right about blind spots and often wrong about things
-already handled — you decide. Emit the verdict table (Fix · Skip · Discuss) and a
-one-line scoreboard. Don't edit/commit — fixes happen after the user's go.
+Apply `/triage-findings`: verify every finding against the real code at
+`file:line`, **cite evidence on every Skip**, protect primary UI copy from
+edge-case bloat while keeping the accuracy/safety floor, and emit the
+`Fix · Skip · Discuss` table + scoreboard. When invoked standalone, wait for
+confirmation before editing; when invoked inside a parent loop (`/review-loop`,
+`/plan-loop`, `/autodev`), return dispositions to the parent workflow.

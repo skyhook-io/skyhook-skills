@@ -9,6 +9,12 @@ Read `../skyhook-skills-commands/devils-advocate.md` relative to this skill's
 installed directory and follow it. In this repository, the source is
 `../../../plugins/skyhook-skills/commands/devils-advocate.md`.
 
-**Codex translation:**
-- Running in Codex, the other model family is **Claude** (`claude -p`, `--model opus`, read-only tools; run unsandboxed on macOS so it can read Keychain auth — never fall back to `ANTHROPIC_API_KEY`). Use opt-in `agy` (`gemini-4-neon-high`) as an additional family when requested.
-- Triage every report skeptically against the real code and docs yourself.
+**Codex / Cursor translation:**
+- Resolve a **different** model family, default model pin, and CLI-enforced
+  read-only invocation recipe from `../skyhook-skills-commands/cross-review.md`
+  (from Codex → **Claude** via `claude -p`, run unsandboxed on macOS for Keychain
+  auth, never falling back to `ANTHROPIC_API_KEY`; from Cursor → pick a model
+  family different from your active model; `agy` opt-in only).
+- Default mode is assessment and recommendations — do not mutate design docs or
+  code unless implementation was authorized. Triage every report skeptically
+  against the real code and docs yourself.

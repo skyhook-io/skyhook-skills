@@ -1,3 +1,7 @@
+---
+description: Session retrospective — identify workflow friction and propose concrete agent-config, skill, and doc improvements, applying only approved ones
+---
+
 # Session Retrospective
 
 Reflect on the current session and identify concrete improvements to agent configuration (Claude Code, Codex, or Antigravity CLI), documentation, and workflows that would prevent friction and improve future sessions.

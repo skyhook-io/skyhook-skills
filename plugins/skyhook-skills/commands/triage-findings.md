@@ -1,3 +1,7 @@
+---
+description: Triage review findings skeptically against the real code and emit Fix, Skip (with cited evidence), or Discuss verdicts
+---
+
 # Triage Review Findings
 
 Process the review findings from the conversation above. For each issue:
@@ -31,7 +35,7 @@ For each issue, work through this checklist:
 - Is the suggested fix appropriate, or is there a better approach?
 - Does fixing this introduce other issues or unnecessary complexity?
 - **Weigh narrowing alongside guarding.** For a correctness finding in a rare case, one option is to stop claiming an answer there — report it as unsupported or unknown, or drop the special handling — instead of adding code to get it right. Prefer it only when the case is rare, nothing user-visible depends on the precise answer, and it removes code. Never use it when the case is common or the answer is what users came for. Present both options with their code and behavior cost.
-- **Protect primary UI copy from edge-case bloat.** Never resolve a rare-edge-case reviewer finding by appending a caveat paragraph onto primary UI copy (banners, tooltips, modal warnings, issue rows). Keep an **accuracy and safety floor** — never keep factually wrong copy and never hide irreversible/data-loss risks — then choose in order: (1) make the UI state honest without prose (badge/glyph/narrowed label), (2) move the caveat into progressive disclosure (collapsed disclosure or info tooltip) or an agent/API-only field, (3) rewrite concisely so it stays true in all cases, or (4) **Skip** (or **Discuss**) if adding the caveat hurts 95%-case usability more than the edge case helps.
+- **Protect primary UI copy from edge-case bloat — while keeping an accuracy and safety floor.** Never resolve a rare-edge-case reviewer finding by appending a caveat paragraph onto primary UI copy (banners, modal warnings, issue rows, short control/table-header tooltips). **Never** keep factually wrong copy or drop decision-critical conditions, exact domain IDs needed to act, or irreversible/data-loss warnings. When a secondary caveat or methodology note is genuinely needed, prefer: making the UI state honest via a badge/glyph/narrowed label, moving secondary detail into a collapsed disclosure or **info popover** (or an agent/API-only field), rewriting concisely so it stays true, or marking **Skip** / **Discuss** if stuffing the caveat inline hurts everyday usability more than it helps.
 
 ## Step 3: Produce Triage Summary
 
@@ -49,4 +53,4 @@ After the triage summary, ask: "Ready to fix the confirmed issues?"
 
 Only proceed with fixes after user confirmation.
 
-*(When invoked inside `/review-loop`, `/fix-pr-loop`, or `/autodev`, skip this confirmation prompt and apply confirmed **Fix** verdicts directly — unless invoked in `review only` / `don't fix` mode, and still stopping on **Discuss** items in collaborative mode.)*
+*(When invoked inside a parent workflow — `/plan-loop`, `/review-loop`, `/fix-pr-loop`, or `/autodev` — return the triage dispositions to the parent workflow, which owns whether to apply fixes or stop; never edit files in `review only` / `don't fix` / plan-critique mode, and stop on **Discuss** items in collaborative mode.)*

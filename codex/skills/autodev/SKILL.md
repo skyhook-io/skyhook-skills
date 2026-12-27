@@ -7,30 +7,30 @@ metadata:
 
 # Autodev (Codex)
 
-Full-pipeline autopilot, Codex-side. Same workflow as Claude's `/autodev`; this
-skill adapts it for a Codex cockpit.
+Full-pipeline autopilot, Codex/Cursor-side. Same workflow as Claude's `/autodev`.
 
-**Canonical procedure:** read `~/.codex/skills/skyhook-skills-commands/autodev.md` and follow it
-(chain, modes, plan gate, the `--auto` ceiling, hand-back). Apply these **Codex
-translations** wherever it names a Claude command:
+**Canonical procedure:** read `../skyhook-skills-commands/autodev.md` relative
+to this skill's installed directory (repo source:
+`../../../plugins/skyhook-skills/commands/autodev.md`) and follow it. Apply
+these **Codex/Cursor translations** wherever it names a Claude command:
 
-| Claude command | Codex equivalent |
+| Claude command | Codex / Cursor equivalent |
 |---|---|
 | `/plan-loop` | the **plan-loop** skill |
 | `/review-loop` | the **review-loop** skill |
 | `/product-review` | the **product-review** skill |
 | `/interface-scorecard` | the **interface-scorecard** skill |
 | `/devils-advocate` | the **devils-advocate** skill |
-| `/cross-review` (cross-model) | the **claude-review** skill — from Codex the secondary reviewer stays Claude (it reviews your work). Only if the user explicitly asks (`consult agy` / `consult gemini`), run `agy` headlessly with `--model gemini-4-neon-high --sandbox --settings '{"toolPermission":"proceed-in-sandbox","enableTerminalSandbox":true}' --disable-slash-commands --output-format text --print-timeout 10m` instead |
-| `/competitive-research` (optional, when warranted) | the **competitive-research** skill |
-| `/qa` | read the repo's `.claude/commands/qa.md` and follow it (fast tier while iterating; full suite once at the end, and CI on the pushed head counts) |
-| `/pr` (verify + open/update PR) | inline via `git` + `gh`: run `/qa`, then create/update the PR (stage relevant files only, `--force-with-lease`). Write the body per `~/.codex/skills/skyhook-skills-commands/pr.md` — lead with motivation + design, re-derive don't append review-fix trivia |
-| `/fix-pr-loop` (converge) | follow `~/.codex/skills/skyhook-skills-commands/fix-pr-loop.md` inline (full feedback inventory, skeptical triage, fix, push, close every bot thread — leave human and Discuss threads open; don't block on CodeQL >~2 min — note `CodeQL pending`) |
-| `/request-approval` (after a `done` audit) | follow `~/.codex/skills/skyhook-skills-commands/request-approval.md` inline (only when `REVIEW_REQUIRED`; print the line if no Slack connector is available) |
+| `/cross-review` (cross-model) | resolve a non-self reviewer per `../skyhook-skills-commands/cross-review.md` (from Codex → **claude-review** skill; from Cursor → pick a model family different from your active model; `agy` opt-in only) |
+| `/competitive-research` | the **competitive-research** skill |
+| `/qa` | read `.claude/commands/qa.md` and follow it, or fall back to detected repo build/test commands (fast tier while iterating; full suite once at the end, CI on pushed head counts) |
+| `/pr` | inline via `git` + `gh` per `../skyhook-skills-commands/pr.md` (relevant files only, `--force-with-lease`, re-derive body from full diff) |
+| `/fix-pr-loop` | follow `../skyhook-skills-commands/fix-pr-loop.md` inline (4-surface inventory, skeptical triage, close bot-only threads — leave human/human-replied and `Discuss` threads open; CodeQL >~2 min cap) |
+| `/request-approval` | follow `../skyhook-skills-commands/request-approval.md` inline (only when `done` and `REVIEW_REQUIRED`; print the line if no Slack connector) |
 | `/review-packet` | the **review-packet** skill |
-| `/triage-findings`, `/fix-findings`, `/simple` | follow the canonical discipline inline from `~/.codex/skills/skyhook-skills-commands/` |
+| `/review`, `/simple`, `/triage-findings`, `/fix-findings` | follow the canonical files under `../skyhook-skills-commands/` inline |
 
-**Codex-specific reminders** (all canonical gates, Rigor Escalation Matrix, Definition of Done, ceiling, and honest-answer test come from `autodev.md`):
-- Evaluate every triggered escalation gate (`product-review`, `interface-scorecard`, `devils-advocate`, multi-reviewer final-head sign-off, live-fixture testing) — an unrun triggered gate is `✗` (`not done`), never `✓`; use `⏸` only when a named user decision or missing access/env grant blocks it. For multi-reviewer sign-off from Codex, pair a fresh-context `codex exec` review (or fresh subagent) with the **claude-review** skill.
-- For Codex's `claude-review` / `interface-scorecard` / `devils-advocate` calls to Claude on macOS, request unsandboxed execution so `claude -p` can read Keychain auth (never fall back to `ANTHROPIC_API_KEY`).
-- Never merge, deploy to prod, push to `main`, hard-`--force`, or stage unrelated files.
+**Host reminders** (all gates, scaling, freshness, ceiling, and DoD rules come from `autodev.md`):
+- For multi-reviewer sign-off from Codex, pair a fresh-context `codex exec` review (or fresh subagent) with the configured cross-model reviewer (**claude-review**). From Cursor, pair a fresh-context review with a different model family.
+- On macOS, run `claude -p` escalated/unsandboxed so it can read Keychain auth (using the read-only tool flags in `cross-review.md`; never fall back to `ANTHROPIC_API_KEY`).
+- Never merge, deploy outside a designated permitted non-prod test env, push to `main`, hard-`--force`, or stage unrelated files.

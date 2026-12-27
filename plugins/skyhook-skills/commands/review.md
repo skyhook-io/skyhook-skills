@@ -1,3 +1,7 @@
+---
+description: Comprehensive self code review with startup-appropriate priorities — checks correctness, edge cases, security, design, and copy usability
+---
+
 # Review
 
 Comprehensive code review with startup-appropriate priorities. Choose depth based on context.
@@ -64,7 +68,7 @@ Early-stage startup. Ship working code fast, not perfect code slowly.
 - Enum/discriminated union exhaustiveness gaps (missing switch cases TypeScript won't catch at runtime)
 
 ### Important (Flag if easy to fix):
-- Confusing error messages, unusable walls of text, reviewer-defensive footnotes, or internal/plumbing leaks in user-facing copy (and do **not** propose stuffing rare caveats inline into primary UI strings — suggest progressive disclosure or UI-vs-API/agent copy splits instead)
+- Confusing error messages, unusable walls of text, reviewer-defensive footnotes, or internal/plumbing leaks in user-facing copy (follow `/triage-findings` & `/product-review` §4: preserve the accuracy and safety floor, and suggest progressive disclosure or UI-vs-API/agent copy splits rather than stuffing rare caveats inline into primary UI strings)
 - Resource leaks (connections, files, goroutines)
 - Performance issues with clear impact (N+1 queries, O(n²) where n is large)
 - Error handling that makes debugging hard
@@ -122,7 +126,7 @@ When in deep mode, also examine:
 2. Run `git diff main..HEAD` to see all changes
 3. Scan for critical issues
    - Frontend changes: if the repo has a design doc (e.g. `DESIGN.md`), read it first and flag styling that bypasses its tokens or shared components
-4. Make quick fixes automatically
+4. Make quick fixes automatically *(skip all edits when invoked in `review only` mode)*
 5. Flag important issues if easy to fix
 6. Skip deprioritized items unless exceptional
 7. **Batch all questions into ONE block at the end** — never ask mid-review
@@ -171,7 +175,7 @@ Summarize findings in categories:
 
 ## Guidelines
 
-- **Quick fixes are free** - Just do style/typo fixes without overthinking
+- **Quick fixes are free** - Just do style/typo fixes without overthinking *(unless invoked in `review only` mode, which suppresses all edits)*
 - **Don't guess** - If unsure about something, collect it and ask at the end in one batch
 - **Don't be destructive** - Don't remove code unless you're certain it's unused
 - **Context matters** - Consider what problem we were solving originally
