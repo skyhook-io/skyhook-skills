@@ -3,6 +3,7 @@ name: test-installer
 on:
   pull_request:
     paths:
+      - 'README.md'
       - 'scripts/install-codex.sh'
       - 'codex/skills/**'
       - 'antigravity/skills/**'

@@ -65,8 +65,9 @@ codex exec -m "<codex-model>" --effort high -s read-only "<shared prompt>" < /de
 
 For Claude, Cursor, or opt-in `agy`, pass the exact same shared prompt referencing
 `"$PLAN_DIR/plan.md"` through their read-only invocation recipes in
-`/cross-review` (verify exit status before accepting output). Trivial plans skip
-this step.
+`/cross-review` (for Claude `--restricted`, pass `--add-dir "$PLAN_DIR"` so it
+can read the plan file; verify exit status before accepting output). Trivial
+plans skip this step.
 
 ## Step 3 — Triage the critique skeptically
 

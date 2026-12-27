@@ -114,6 +114,20 @@ class SkillsIntegrityTest(unittest.TestCase):
             f"README Codex skill list drifts from codex/skills/: listed={sorted(listed)} disk={sorted(on_disk)}",
         )
 
+    def test_claude_reviewer_recipes_share_restricted_readonly_flags(self):
+        claude_recipe_files = [
+            COMMANDS_DIR / "cross-review.md",
+            COMMANDS_DIR / "devils-advocate.md",
+            COMMANDS_DIR / "interface-scorecard.md",
+            CODEX_SKILLS_DIR / "claude-review/SKILL.md",
+        ]
+        for path in claude_recipe_files:
+            text = path.read_text()
+            self.assertIn("--restricted", text, f"Missing --restricted in {path.name}")
+            self.assertIn("--strict-mcp-config", text, f"Missing --strict-mcp-config in {path.name}")
+            self.assertIn('--tools "Read,Grep,Glob"', text, f"Missing read-only --tools in {path.name}")
+            self.assertNotIn("Bash(git", text, f"Found Bash git allowance in {path.name}; use parent-generated diff + Read/Grep/Glob")
+
 
 if __name__ == "__main__":
     unittest.main()

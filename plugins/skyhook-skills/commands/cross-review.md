@@ -64,8 +64,9 @@ Use enforced read-only modes/tool restrictions wherever the CLI supports them
   ```
   **Important scope note:** `--base <ref>` reviews `mergeBase..HEAD` only and
   **excludes** uncommitted edits; `--scope auto` on a dirty tree reviews the
-  working tree only. When both committed and uncommitted changes exist, either
-  commit first or run both `--base <ref>` and `--scope working-tree`. For
+  working tree only. When both committed and uncommitted changes exist, run
+  **both** `--base <ref>` and `--scope working-tree` (do not commit user changes
+  just to fit a single pass unless committing was independently authorized). For
   `--commit <sha>` (unsupported by the companion) or `spawnSync git ENOBUFS`
   (binary files), use `codex exec` below or `node "$SCRIPT" task "<prompt>"`.
 - **codex (standalone CLI, e.g. from Antigravity, `/plan-loop`, `/devils-advocate`, `/interface-scorecard`):**
@@ -74,24 +75,33 @@ Use enforced read-only modes/tool restrictions wherever the CLI supports them
   ```
   **Always redirect stdin** (`< /dev/null` or `< brief.md`), or `codex exec`
   hangs. Use `-o <file>` when capturing the final message directly to a report.
-- **claude (from Codex / Antigravity):**
+- **claude (from Codex / Antigravity — truly read-only, zero Bash/MCP):**
+  Generate the exact diff in the parent (`REVIEW_DIR="$(mktemp -d)"`: write
+  `git diff <base>...HEAD`, `git diff --cached`, `git diff`, and relevant
+  untracked files into `"$REVIEW_DIR/diff.patch"`), then run Claude without
+  `Bash`, user settings, or MCP servers:
   ```bash
-  claude -p "<prompt>" --model "<model>" \
-    --permission-mode dontAsk --tools "Read,Grep,Glob,Bash" \
-    --allowedTools "Read" "Grep" "Glob" "Bash(git status:*)" "Bash(git diff:*)" "Bash(git log:*)" "Bash(git show:*)" "Bash(git rev-parse:*)" "Bash(git grep:*)" \
-    --no-session-persistence --output-format stream-json --include-partial-messages --verbose
+  claude -p "<prompt referencing $REVIEW_DIR/diff.patch>" --model "<model>" \
+    --restricted --strict-mcp-config --permission-mode dontAsk \
+    --tools "Read,Grep,Glob" --allowedTools "Read" "Grep" "Glob" \
+    --add-dir "$REVIEW_DIR" --no-session-persistence \
+    --output-format stream-json --include-partial-messages --verbose
   ```
   Run unsandboxed on macOS so `claude -p` can read Keychain auth; **never** fall
-  back to `ANTHROPIC_API_KEY`. `--permission-mode dontAsk` with the narrowed
-  `--allowedTools` enforces read-only file/git access even unsandboxed. Monitor
-  streamed events as progress and extract the final `result` text (or use
-  `--output-format text` when redirecting directly to a report file).
+  back to `ANTHROPIC_API_KEY`. `--restricted --strict-mcp-config` ignores
+  user/project settings and MCP servers, removes `Bash` and code-running tools,
+  and confines `Read`/`Grep`/`Glob` to cwd plus `--add-dir "$REVIEW_DIR"`.
+  Extract the final `result` text (or use `--output-format text` when redirecting
+  directly to a report file).
 - **cursor:**
   ```bash
   cursor-agent -p "<prompt>" --mode ask --sandbox enabled --output-format text --model "<model>"
   ```
   (`--mode ask` is read-only; do **not** pass `--force` / `--yolo`.)
 - **agy (Antigravity CLI — opt-in only):**
+  `agy --sandbox` mounts the workspace read-write; for untrusted code or
+  parallel reviewers, run against a **detached temporary git worktree** (remove
+  afterward) rather than the live checkout:
   ```bash
   agy -p "<prompt>" --model "<model>" --sandbox \
     --settings '{"toolPermission":"proceed-in-sandbox","enableTerminalSandbox":true}' \

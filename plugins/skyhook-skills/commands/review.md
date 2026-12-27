@@ -32,14 +32,15 @@ Thorough review including design quality. Use when:
 
 ### 1. Determine the work scope
 ```bash
-# Check current branch and changes
-git status
-git log main..HEAD --oneline
+# Check current branch and uncommitted changes (use caller's resolved <base>, default main)
+git status --short
+git log <base>..HEAD --oneline
 
-# See all changes in branch vs main
-git diff main..HEAD
+# See all branch changes since merge-base with <base> (three-dot avoids unrelated upstream churn)
+git diff <base>...HEAD
 
-# See uncommitted changes
+# See staged, unstaged, and relevant untracked changes
+git diff --cached
 git diff
 ```
 
@@ -123,7 +124,7 @@ When in deep mode, also examine:
 
 ### Quick Mode:
 1. **Announce**: "Running QUICK review..."
-2. Run `git diff main..HEAD` to see all changes
+2. Run `git diff <base>...HEAD` plus `git diff --cached`, `git diff`, and `git status --short` (using the caller's resolved base, default `main`) to see all changes
 3. Scan for critical issues
    - Frontend changes: if the repo has a design doc (e.g. `DESIGN.md`), read it first and flag styling that bypasses its tokens or shared components
 4. Make quick fixes automatically *(skip all edits when invoked in `review only` mode)*
@@ -133,7 +134,7 @@ When in deep mode, also examine:
 
 ### Deep Mode:
 1. **Announce**: "Running DEEP review..."
-2. Run `git diff main..HEAD` to see all changes
+2. Run `git diff <base>...HEAD` plus `git diff --cached`, `git diff`, and `git status --short` (using the caller's resolved base, default `main`) to see all changes
 3. Review each commit in the branch individually for context
 4. Check all categories (critical, important, quick fixes, deprioritized + design/completeness)
 5. Think methodically about each file

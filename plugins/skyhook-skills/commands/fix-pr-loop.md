@@ -27,7 +27,7 @@ If unrelated tracked files are dirty, stop and ask.
 - **Known work comes before waiting:** fix failed checks, known findings, or audit gaps before waiting for slow CI or other bots. Batch fixes into one push per round.
 - **AI reviewers pace the rounds** (Cursor Bugbot, CodeRabbit, Qodo, Claude/Copilot bots). Wait for them to settle once no known work remains.
 - **CI: check mid-loop, wait once at the end.** A failing check is an immediate finding; a pending build/test check blocks nothing mid-loop. Wait for full CI once at the final convergence check.
-- **Slow-check cap (CodeQL / static analysis):** don't block a round on CodeQL (including child jobs like `Analyze (go)` / `Analyze (javascript-typescript)` under `codeql.yml`) for >~2 minutes if it is the *only* pending check; proceed and note `CodeQL pending`. This cap does **not** apply to AI reviewers.
+- **Slow-check cap (optional CodeQL / static analysis):** don't block a round or convergence on an **optional** slow scanner like CodeQL (including child jobs like `Analyze (go)` / `Analyze (javascript-typescript)` under `codeql.yml`) for >~2 minutes if it is the *only* pending check; proceed and note `CodeQL pending`. **Required** checks always block convergence, and this cap does **not** apply to AI reviewers.
 
 ### Feedback inventory — check every GitHub surface
 Bots split findings across inline threads, reviews, conversation comments (some edited in place), and check-run annotations. Read all four each round and at convergence:
@@ -86,7 +86,7 @@ Write replies via quoted heredoc (`cat > <reply-file> <<'EOF'`) and pass
 
 ## Convergence Check (all on the final head SHA)
 Converged only when **all** hold after the last push:
-- Required CI checks pass (slow scanners like CodeQL named if pending).
+- **Required** CI checks pass (optional slow scanners like CodeQL may remain pending after the ~2-minute cap if named explicitly; required checks always block).
 - Every active AI reviewer has settled on the final head SHA (with a meaningful result, not cancelled/timed-out).
 - Feedback inventory shows **0 unresolved bot threads** *except* ones explicitly listed for the user as open `Discuss` decisions (if any `Discuss` items remain, hand back for human decision rather than requesting approval), and every review/comment has a disposition; no unresolved blocking human feedback.
 - Working tree has no dirty tracked files; PR description matches full diff.
@@ -108,7 +108,9 @@ PR loop converged (or stopped: <reason>).
 Stop and report (completed, remaining, exact blocker, next action) on: merge
 conflicts, user/product/design decision needed (`Discuss`), unavailable
 external system, an AI reviewer still `pending on <sha>` (or failed/cancelled
-without completing) at timeout with no remaining actionable work, build/test CI
-still pending at final convergence timeout (`CI pending on <sha>`), same
-finding surviving 2 fix attempts, or max rounds reached. Never declare
-convergence or request approval on a timed-out/pending reviewer or CI check.
+without completing) at timeout with no remaining actionable work, any
+**required** build/test/CI check still pending at final convergence timeout
+(`CI pending on <sha>`), same finding surviving 2 fix attempts, or max rounds
+reached. Never declare convergence or request approval on a timed-out/pending
+AI reviewer or **required** CI check (optional slow scanners past the ~2-minute
+cap are named, not blockers).

@@ -58,18 +58,27 @@ Final rounds use an adversarial review of the full scope, not "verify these
 fixes." Run the review through the documented command; a hand-written prompt is
 where framing creeps in.
 
-Invoke Claude Code in print mode with a read-only review prompt. Whitelist only
-read/search/git tools so the review can't mutate the tree. Build the
-`<SCOPE>` clause from Step 1 (e.g. "this branch vs main", "the uncommitted
-changes", "commit <sha>"). Preserve any user-specified focus or scenario matrix
-in the prompt; do not collapse it into generic "review this PR" wording.
+Invoke Claude Code in strictly read-only print mode. Generate the exact diff
+in the parent first so Claude needs **zero `Bash` access**, ignores user/project
+settings (`--restricted`), and skips all MCP servers (`--strict-mcp-config`):
 
 ```bash
-claude -p "You are doing a READ-ONLY code review. Do NOT modify files, do NOT run builds or tests, do NOT commit. Use git to inspect <SCOPE> (committed branch diff plus any staged/unstaged/untracked changes unless narrowed), read the changed files, and report findings. FIRST judge the whole change at altitude: is this the right thing to build, is the design/approach sound (architecture, abstractions, and for UI the layout + user journey), and is the practical risk/blast radius understood and mitigated by tests or guardrails — a clean implementation of the wrong thing is still wrong, so raise design/intent/risk problems first and loudest. THEN find correctness bugs, security issues, silent failures, race conditions, logic errors, breaking API changes, and user-facing copy usability issues (per /product-review §4 and /triage-findings: flag walls of text, reviewer-footnote prose, or internal leaks while preserving an accuracy and irreversible-risk safety floor — suggest progressive disclosure or separate agent/API copy rather than stuffing rare caveats inline into primary UI text). For each finding give: severity, file:line, what actually breaks, and a concrete fix. Skip pure style nits. Output a concise numbered findings list." \
+REVIEW_DIR="$(mktemp -d)"
+{
+  git diff <base>...HEAD
+  git diff --cached
+  git diff
+} > "$REVIEW_DIR/diff.patch"
+git ls-files --others --exclude-standard > "$REVIEW_DIR/untracked.txt"
+
+claude -p "You are doing a READ-ONLY code review. Read $REVIEW_DIR/diff.patch (and $REVIEW_DIR/untracked.txt for new untracked files) plus the full changed files in the repo, and report findings. FIRST judge the whole change at altitude: is this the right thing to build, is the design/approach sound (architecture, abstractions, and for UI the layout + user journey), and is the practical risk/blast radius understood and mitigated by tests or guardrails — a clean implementation of the wrong thing is still wrong, so raise design/intent/risk problems first and loudest. THEN find correctness bugs, security issues, silent failures, race conditions, logic errors, breaking API changes, and user-facing copy usability issues (per /product-review §4 and /triage-findings: flag walls of text, reviewer-footnote prose, or internal leaks while preserving an accuracy and irreversible-risk safety floor — suggest progressive disclosure or separate agent/API copy rather than stuffing rare caveats inline into primary UI text). For each finding give: severity, file:line, what actually breaks, and a concrete fix. Skip pure style nits. Output a concise numbered findings list." \
   --model opus \
+  --restricted \
+  --strict-mcp-config \
   --permission-mode dontAsk \
-  --tools "Read,Grep,Glob,Bash" \
-  --allowedTools "Read" "Grep" "Glob" "Bash(git status:*)" "Bash(git diff:*)" "Bash(git log:*)" "Bash(git show:*)" "Bash(git rev-parse:*)" "Bash(git grep:*)" \
+  --tools "Read,Grep,Glob" \
+  --allowedTools "Read" "Grep" "Glob" \
+  --add-dir "$REVIEW_DIR" \
   --no-session-persistence \
   --output-format stream-json \
   --include-partial-messages \
@@ -97,10 +106,12 @@ Notes:
   on Claude, pick a non-Claude reviewer instead).
 - If Claude errors (not logged in, no diff, etc.), surface the raw error and
   stop — don't fabricate findings.
-- `--permission-mode dontAsk` paired with `--tools "Read,Grep,Glob,Bash"` and
-  read-only `Bash(git ...)` allow-rules enforces read-only file/git access even
-  when running unsandboxed for macOS Keychain auth. For an even stricter
-  posture, omit `Bash` from `--tools` and Claude reviews from the files alone.
+- `--restricted --strict-mcp-config --permission-mode dontAsk` paired with
+  `--tools "Read,Grep,Glob"` and `--add-dir "$REVIEW_DIR"` removes `Bash` and
+  all code-running tools, ignores `~/.claude/settings.json` and project
+  settings, skips MCP servers, and confines read tools strictly to cwd +
+  `"$REVIEW_DIR"` — genuine read-only isolation even when running unsandboxed
+  for macOS Keychain auth. Clean up `"$REVIEW_DIR"` afterward.
 - **Auth / sandbox (important):** `claude -p` reads its login from the macOS
   **Keychain** (`Claude Code-credentials`), which Codex's sandbox can't reach — so
   it reports `Not logged in · /login` **even though Claude is fully logged in**

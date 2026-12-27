@@ -10,8 +10,9 @@ remaining risk is a flaw nobody has looked for: a wrong premise, an overlooked
 angle, or an alternative never weighed.
 
 **Default mode is assessment and recommendations — do not mutate the design doc,
-code, or PR unless the caller authorized implementation** (e.g. inside `/autodev`
-or after explicit user go-ahead).
+code, or PR unless the caller authorized implementation** (e.g. explicit user
+go-ahead, or post-plan-approval inside `/autodev`; pre-plan-gate calls stay
+assessment-only and only fold accepted design adjustments into the plan).
 
 **Altitude: decisions, not implementation.** Reviewers attack the high-level
 choices — approach and architecture, data model and contracts, scale assumptions,
@@ -83,18 +84,18 @@ wait (10 min per reviewer), recording exit codes on **every** recipe:
 cd <dir> && codex exec --skip-git-repo-check -m "<codex-model>" --effort high -s read-only \
   -C <repo-or-worktree> -o <dir>/report.md - < <dir>/brief.md > <dir>/log 2>&1; echo "exit=$?" > <dir>/result
 
-# Claude reviewer (unsandboxed on macOS for Keychain auth; CLI-enforced read-only tools)
-cd <repo-or-worktree> && claude -p "$(cat <dir>/brief.md)" --model "<claude-model>" \
-  --permission-mode dontAsk --tools "Read,Grep,Glob,Bash" \
-  --allowedTools "Read" "Grep" "Glob" "Bash(git status:*)" "Bash(git diff:*)" "Bash(git log:*)" "Bash(git show:*)" "Bash(git rev-parse:*)" "Bash(git grep:*)" \
-  --no-session-persistence --output-format text > <dir>/report.md 2> <dir>/log; echo "exit=$?" > <dir>/result
+# Claude reviewer (unsandboxed on macOS for Keychain auth; --restricted --strict-mcp-config + Read/Grep/Glob only, zero Bash/MCP; put diff/context in <dir> and expose via --add-dir)
+cd <repo-or-worktree> && claude -p "Read <dir>/brief.md and follow it." --model "<claude-model>" \
+  --restricted --strict-mcp-config --permission-mode dontAsk \
+  --tools "Read,Grep,Glob" --allowedTools "Read" "Grep" "Glob" \
+  --add-dir <dir> --no-session-persistence --output-format text > <dir>/report.md 2> <dir>/log; echo "exit=$?" > <dir>/result
 
 # Cursor reviewer (read-only ask mode; never pass --force)
 cd <repo-or-worktree> && cursor-agent -p "$(cat <dir>/brief.md)" --mode ask --sandbox enabled \
   --output-format text --model "<cursor-model>" > <dir>/report.md 2> <dir>/log; echo "exit=$?" > <dir>/result
 
-# Antigravity CLI reviewer (opt-in only)
-cd <repo-or-worktree> && agy -p "$(cat <dir>/brief.md)" --model "<agy-model>" --sandbox \
+# Antigravity CLI reviewer (opt-in only; run against a detached temporary worktree — agy --sandbox mounts workspace rw)
+cd <detached-worktree> && agy -p "$(cat <dir>/brief.md)" --model "<agy-model>" --sandbox \
   --settings '{"toolPermission":"proceed-in-sandbox","enableTerminalSandbox":true}' \
   --disable-slash-commands --output-format text --print-timeout 10m > <dir>/report.md 2> <dir>/log; echo "exit=$?" > <dir>/result
 ```

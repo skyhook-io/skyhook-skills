@@ -14,7 +14,7 @@ Composes `/review`, `/simple`, `/product-review`, `/cross-review`,
 - **`--auto`:** decide within reason and log in `NOTES.md`; hard-stop only for the autonomy ceiling (prod deploys or any deploy outside a designated permitted test env · data migrations · external publish/money · security/auth/secrets · breaking public API or deleting files you didn't create).
 - **Honor caller overrides:** `consult codex|claude|cursor|agy`, `self-review only`, `no PR`, `review only`, `thorough`/`deep` vs `quick`, `focus on <area>`, and scope flags (`whole pr` default · `--uncommitted` · `--base <ref>` · `--commit <sha>` · `check the fix`).
 - **Mode contract (inherited by every nested command):**
-  - `review only` suppresses **all** mutations — no `/review` quick fixes, no edits, no commits, pushes, PR replies, or approvals.
+  - `review only` suppresses **all** mutations — no `/review` quick fixes, no edits, no commits, pushes, PR replies, approvals, or mutating `git fetch` operations — and finishes after **one** complete assessment round (`result: reviewed — findings outstanding` or `clean`).
   - `no PR` permits authorized local edits but suppresses all remote mutations (no push, PR create/update, replies, or approval requests).
 
 ## Contextual Follow-Up vs Whole-PR Convergence
@@ -27,13 +27,13 @@ A focused fix check can finish as **follow-up checked** (stating last reviewed S
 2. **Review at two altitudes — intent before details:**
    - **Altitude (design, UX, risk):** is this the right thing and right design? For UI/product changes, run `/product-review` (including §4 comprehension & operator copy). For nontrivial changes, note practical risk/blast radius (affected surface, failure mode, test/live proof, residual risk).
    - **Operating contexts:** check single local user vs shared multi-user server (process-wide state, per-user RBAC/side channels), mixed client/server versions, 10× scale, cancellation/retries, and refresh/shared-URL persistence. Give backend and frontend their own line-level reviewer on full-stack changes.
-   - **Line-level + dead weight:** run `/review` (`--deep` ⇒ `pr-review-toolkit` if installed; skip quick fixes in `review only` mode) and `/simple` (never ping-pong with prior reviewers).
+   - **Line-level + dead weight:** run `/review` (passing the resolved base/scope — never hardcoded `main..HEAD`; `--deep` ⇒ `pr-review-toolkit` if installed; skip quick fixes in `review only` mode) and `/simple` (skip mutating `git fetch` in `review only` mode; never ping-pong with prior reviewers).
    - **Cross-model pass (nontrivial only):** run `/cross-review` (prefer adversarial/design challenge, not just bug hunting). Skip on trivial diffs.
    - **Scenario ledger (scenario-sensitive work):** for user-facing copy, diagnostics/remediation, detector precision, error classification, permissions/security, or UI states, build a table with: scenario, expected final behavior/copy, evidence source, self-review verdict, cross-review status (`verdict` or `skipped: <reason>`), tests/live proof, and open decision. Keep copy usable while preserving the accuracy/safety floor (per `/triage-findings` & `/product-review` §4).
 3. **Triage skeptically** (`/triage-findings`): verify every `file:line` against real code, never auto-accept, cite evidence on every Skip, protect primary UI copy from edge-case bloat (with the accuracy/safety floor), surface tension on reviewer-requested `/simple` items.
 4. **Fix** confirmed `Fix` items (`/fix-findings`) — **skip in `review only` mode**.
 5. **Update PR** if one exists (`/pr`: relevant files only, `--force-with-lease`, re-derive body from full diff) — **skip in `review only` or `no PR` mode**; if no PR exists yet, leave commits local.
-6. **Repeat whole-scope** until a clean full-scope converging round yields no new valid `Fix` verdicts (or only a verified non-behavioral delta) and all required artifacts (scenario ledger, risk note) are complete.
+6. **Repeat whole-scope** (skip repetition in `review only` mode — stop after one full assessment round) until a clean full-scope converging round yields no new valid `Fix` verdicts (or only a verified non-behavioral delta) and all required artifacts (scenario ledger, risk note) are complete.
 
 ## Verification — `/qa` & Fast Dev Loop
 - **Fallback when `.claude/commands/qa.md` is absent:** detect and run the repo's own build, type-check, lint, and test commands.
@@ -42,7 +42,7 @@ A focused fix check can finish as **follow-up checked** (stating last reviewed S
 - **`/visual-test`:** default-skip; run for self-contained UI changes worth a capture, and always state its status explicitly.
 
 ## Stop / Caps & Safety
-- **Follow-up checked** (focused fix delta clean) · **Converged** (clean full-scope final-head round + required artifacts/proof) · **Cap: 3 rounds** · **Stuck: same finding survives 2 fix attempts** · **Decision** (product/scope call).
+- **Follow-up checked** (focused fix delta clean) · **Reviewed** (`review only`: one complete assessment, `clean` or `findings outstanding`) · **Converged** (clean full-scope final-head round + required artifacts/proof) · **Cap: 3 rounds** · **Stuck: same finding survives 2 fix attempts** · **Decision** (product/scope call).
 - Never on `main`/`master`, never merge, never auto-resolve conflicts, `--force-with-lease` only, preserve unrelated untracked files.
 
 ## Progress Output & Closing Ledger

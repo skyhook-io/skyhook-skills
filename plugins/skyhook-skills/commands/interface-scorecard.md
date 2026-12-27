@@ -56,18 +56,19 @@ codex exec --skip-git-repo-check -m "<codex-model>" --effort high -s read-only \
   -C <repo> -o <workdir>/other/codex-scores.md - < <workdir>/input/brief.md \
   > <workdir>/other/log 2>&1; echo "exit=$?" > <workdir>/other/result
 
-# Claude as second model (unsandboxed on macOS for Keychain auth; CLI-enforced read-only tools)
-cd <repo> && claude -p "$(cat <workdir>/input/brief.md)" --model "<claude-model>" \
-  --permission-mode dontAsk --tools "Read,Grep,Glob,Bash" \
-  --allowedTools "Read" "Grep" "Glob" "Bash(git status:*)" "Bash(git diff:*)" "Bash(git log:*)" "Bash(git show:*)" "Bash(git rev-parse:*)" "Bash(git grep:*)" \
-  --no-session-persistence --output-format text > <workdir>/other/claude-scores.md 2> <workdir>/other/log; echo "exit=$?" > <workdir>/other/result
+# Claude as second model (unsandboxed on macOS for Keychain auth; --restricted --strict-mcp-config + Read/Grep/Glob only, zero Bash/MCP; include diff/inventory in <workdir>/input/ and expose via --add-dir)
+cd <repo> && claude -p "Read <workdir>/input/brief.md and follow it." --model "<claude-model>" \
+  --restricted --strict-mcp-config --permission-mode dontAsk \
+  --tools "Read,Grep,Glob" --allowedTools "Read" "Grep" "Glob" \
+  --add-dir <workdir>/input --no-session-persistence --output-format text \
+  > <workdir>/other/claude-scores.md 2> <workdir>/other/log; echo "exit=$?" > <workdir>/other/result
 
 # Cursor as second model (read-only ask mode; never pass --force)
 cd <repo> && cursor-agent -p "$(cat <workdir>/input/brief.md)" --mode ask --sandbox enabled \
   --output-format text --model "<cursor-model>" > <workdir>/other/cursor-scores.md 2> <workdir>/other/log; echo "exit=$?" > <workdir>/other/result
 
-# Antigravity CLI as second model (opt-in only)
-cd <repo> && agy -p "$(cat <workdir>/input/brief.md)" --model "<agy-model>" --sandbox \
+# Antigravity CLI as second model (opt-in only; run against a detached temporary worktree — agy --sandbox mounts workspace rw)
+cd <detached-worktree> && agy -p "$(cat <workdir>/input/brief.md)" --model "<agy-model>" --sandbox \
   --settings '{"toolPermission":"proceed-in-sandbox","enableTerminalSandbox":true}' \
   --disable-slash-commands --output-format text --print-timeout 10m > <workdir>/other/agy-scores.md 2> <workdir>/other/log; echo "exit=$?" > <workdir>/other/result
 ```

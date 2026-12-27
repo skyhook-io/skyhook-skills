@@ -24,9 +24,10 @@ run `node "$SCRIPT" setup` once and retry.
 Use the default model from `/cross-review` (`gpt-6.3-astra`) unless overridden.
 Check `git status --short` first: the companion's `--base <ref>` covers
 `mergeBase..HEAD` only (skipping uncommitted edits), while `--scope working-tree`
-covers only uncommitted edits. If both exist, either commit first or run both
-passes; for `--commit <sha>` (not supported by the companion), use `codex exec`
-from `/cross-review`.
+covers only uncommitted edits. If both exist, run **both** passes (do not commit
+user changes just to fit one pass unless committing was independently
+authorized); for `--commit <sha>` (not supported by the companion), use
+`codex exec` from `/cross-review`.
 
 - **Scope flags only (no prose)** — `review` rejects custom focus text:
   ```bash

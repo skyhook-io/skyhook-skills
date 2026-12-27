@@ -83,14 +83,17 @@ pre-existing shared resources untouched unless explicitly authorized.
 1. **Frame & size.** Restate the task and evaluate every row of the
    [Rigor escalation matrix](#rigor-escalation-matrix). If trivial, skip planning
    and run a light `/review-loop`.
-2. **Plan** — run `/plan-loop` (pass `--auto`). When `/devils-advocate` is
-   triggered, run it **before** `/plan-loop`'s sign-off gate and fold accepted
-   design changes into the plan before asking the user to approve. Ceiling
-   decisions stop regardless of mode.
+2. **Plan** — run `/plan-loop` (forward `--auto` **only** if this run was
+   invoked with `--auto`; otherwise `/plan-loop` stops at its sign-off gate).
+   When `/devils-advocate` is triggered, run it **before** `/plan-loop`'s
+   sign-off gate in assessment-only mode (fold accepted design changes into the
+   plan before asking the user to approve; do not edit repo code before plan
+   sign-off). Ceiling decisions stop regardless of mode.
 3. **Implement.** Build per the approved/assumed plan. Follow
    [Delegating to workers](#delegating-to-workers) when delegating.
-4. **Review & escalate** — run `/review-loop` (pass `--auto`), plus any
-   remaining triggered rows from the
+4. **Review & escalate** — run `/review-loop` (forward `--auto` **only** if
+   this run was invoked with `--auto`; otherwise `/review-loop` stops on
+   **Discuss** items), plus any remaining triggered rows from the
    [Rigor escalation matrix](#rigor-escalation-matrix) (`/product-review`,
    `/interface-scorecard`, `/devils-advocate` if planning was skipped or the
    design changed during build, and live/end-to-end verification). Build the
@@ -153,8 +156,9 @@ With `no PR` / `local only`, items 6–8 are `n/a`.
    decisions, and any "not verified / known limit" items appear in the hand-back
    with their runtime outcome when hit (wrong / stale / couldn't check). Never
    leave a known wrong answer as a documented limit; fix it or answer "unknown".
-6. **CI is green on the final head.** Every required check passed on that SHA
-   (slow scanners like CodeQL named if pending per `/fix-pr-loop`'s cap).
+6. **CI is green on the final head.** Every **required** check passed on that
+   SHA (optional slow scanners like CodeQL may remain pending after
+   `/fix-pr-loop`'s cap if named explicitly; required checks always block).
 7. **Zero unaddressed PR feedback.** Reviewers settled on the final head and
    every surface in `/fix-pr-loop`'s feedback inventory is closed (fixed,
    answered with evidence, or listed as an open decision for the user — never
