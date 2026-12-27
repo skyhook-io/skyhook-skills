@@ -40,7 +40,7 @@ or stop locally with `no PR`. Honor free-text steering in the invocation:
 - `consult codex|claude|cursor` (or opt-in `consult agy|gemini` when explicitly
   requested) → pick that secondary reviewer; `no cross-review` / `self-review only` → skip it.
 - `plan only` → stop after the plan gate; `skip planning` / `just build it` → start at Implement (small tasks).
-- `no PR` / `local only` → stop before opening a PR; `don't converge` → skip `/fix-pr-loop`.
+- `no PR` / `local only` → forward `no PR` into `/review-loop` and suppress all remote mutations (no push, PR create/update, replies, or approval requests — even if a PR already exists on the branch); `don't converge` → skip `/fix-pr-loop`.
 - `thorough` / `deep` vs `quick` → scale ceremony (`quick` skips planning, uses
   light gate forms where applicable, and shrinks summary/packet output, but does
   **not** silently waive material triggered gates — waiving a triggered gate
@@ -92,12 +92,14 @@ pre-existing shared resources untouched unless explicitly authorized.
 3. **Implement.** Build per the approved/assumed plan. Follow
    [Delegating to workers](#delegating-to-workers) when delegating.
 4. **Review & escalate** — run `/review-loop` (forward `--auto` **only** if
-   this run was invoked with `--auto`; otherwise `/review-loop` stops on
-   **Discuss** items), plus any remaining triggered rows from the
-   [Rigor escalation matrix](#rigor-escalation-matrix) (`/product-review`,
-   `/interface-scorecard`, `/devils-advocate` if planning was skipped or the
-   design changed during build, and live/end-to-end verification). Build the
-   `/review-loop` scenario ledger for scenario-sensitive changes.
+   this run was invoked with `--auto`, and forward `no PR` whenever `no PR` /
+   `local only` was requested so `/review-loop` never pushes to an existing PR;
+   otherwise `/review-loop` stops on **Discuss** items), plus any remaining
+   triggered rows from the [Rigor escalation matrix](#rigor-escalation-matrix)
+   (`/product-review`, `/interface-scorecard`, `/devils-advocate` if planning
+   was skipped or the design changed during build, and live/end-to-end
+   verification). Build the `/review-loop` scenario ledger for
+   scenario-sensitive changes.
 5. **PR** — verify with repo `/qa` (falling back to detected repo build/test
    commands if `.claude/commands/qa.md` is absent; fast tier while iterating,
    full suite once at the end with CI on the pushed head counting). Stop on

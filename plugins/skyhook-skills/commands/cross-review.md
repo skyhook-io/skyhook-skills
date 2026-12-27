@@ -49,7 +49,9 @@ the exact scope and reviewed SHA before invoking the reviewer.
 to sign off on. Final rounds use a full-scope adversarial review, not "verify
 these fixes."
 
-**Shared read-only review prompt** (used by CLI reviewers below):
+**Shared read-only review prompt** (used by CLI reviewers below; for zero-Bash
+Claude replace *"Use git to inspect `<SCOPE>`"* with *"Read `$REVIEW_DIR/diff.patch`
+(and `$REVIEW_DIR/untracked.txt` if present) covering `<SCOPE>`"*):
 > *"You are doing a READ-ONLY code review. Do NOT modify files, run builds/tests, or commit. Use git to inspect `<SCOPE>` (committed branch diff plus any staged/unstaged/untracked changes unless narrowed), read the changed files, and report findings. FIRST judge at altitude: is this the right thing to build, is the design/approach sound, and is practical risk/blast radius mitigated — raise intent/design/risk problems first and loudest. THEN find correctness bugs, security issues, silent failures, races, logic errors, breaking API changes, and user-facing copy usability issues (per `/product-review` §4 and `/triage-findings`: flag walls of text, reviewer-footnote prose, or internal leaks while preserving an accuracy and irreversible-risk safety floor — suggest progressive disclosure or separate agent/API copy rather than stuffing rare caveats into primary UI text). For each finding: severity, `file:line`, what breaks, concrete fix. Skip pure style nits. Concise numbered list."*
 
 Use enforced read-only modes/tool restrictions wherever the CLI supports them
@@ -76,12 +78,15 @@ Use enforced read-only modes/tool restrictions wherever the CLI supports them
   **Always redirect stdin** (`< /dev/null` or `< brief.md`), or `codex exec`
   hangs. Use `-o <file>` when capturing the final message directly to a report.
 - **claude (from Codex / Antigravity — truly read-only, zero Bash/MCP):**
-  Generate the exact diff in the parent (`REVIEW_DIR="$(mktemp -d)"`: write
-  `git diff <base>...HEAD`, `git diff --cached`, `git diff`, and relevant
-  untracked files into `"$REVIEW_DIR/diff.patch"`), then run Claude without
-  `Bash`, user settings, or MCP servers:
+  Generate `"$REVIEW_DIR/diff.patch"` (`REVIEW_DIR="$(mktemp -d)"`) in the
+  parent **per the resolved Step 2 scope**, aborting on any `git` failure (`set -euo pipefail`):
+  - **Default (whole branch + uncommitted):** `git diff <base>...HEAD`, `git diff --cached`, `git diff`, plus `git ls-files --others --exclude-standard > "$REVIEW_DIR/untracked.txt"`.
+  - **`uncommitted` / WIP:** `git diff --cached`, `git diff`, plus `untracked.txt`.
+  - **`--commit <sha>`:** `git show <sha>` (run Claude from a detached worktree at `<sha>` when inspecting a historical commit so repo reads match).
+  Then run Claude without `Bash`, user settings, or MCP servers (carrying any
+  caller focus/scenario matrix in the prompt):
   ```bash
-  claude -p "<prompt referencing $REVIEW_DIR/diff.patch>" --model "<model>" \
+  claude -p "<prompt referencing $REVIEW_DIR/diff.patch and <SCOPE>>" --model "<model>" \
     --restricted --strict-mcp-config --permission-mode dontAsk \
     --tools "Read,Grep,Glob" --allowedTools "Read" "Grep" "Glob" \
     --add-dir "$REVIEW_DIR" --no-session-persistence \
@@ -99,11 +104,12 @@ Use enforced read-only modes/tool restrictions wherever the CLI supports them
   ```
   (`--mode ask` is read-only; do **not** pass `--force` / `--yolo`.)
 - **agy (Antigravity CLI — opt-in only):**
-  `agy --sandbox` mounts the workspace read-write; for untrusted code or
-  parallel reviewers, run against a **detached temporary git worktree** (remove
-  afterward) rather than the live checkout:
+  `agy --sandbox` mounts the workspace read-write; **always** run `agy` against
+  a detached temporary git worktree (materializing any in-scope uncommitted
+  changes into that worktree first, and removing the worktree afterward) rather
+  than the live checkout:
   ```bash
-  agy -p "<prompt>" --model "<model>" --sandbox \
+  cd <detached-worktree> && agy -p "<prompt>" --model "<model>" --sandbox \
     --settings '{"toolPermission":"proceed-in-sandbox","enableTerminalSandbox":true}' \
     --disable-slash-commands --output-format text --print-timeout 10m
   ```

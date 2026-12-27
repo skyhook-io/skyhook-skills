@@ -48,5 +48,5 @@ A focused fix check can finish as **follow-up checked** (stating last reviewed S
 ## Progress Output & Closing Ledger
 Narrate phases with inline counts (`🔭 scope · 🔎 self-review · 🔵 Codex · 🟣 Claude · ⚖️ triage · 🔧 fix · ✅ qa · 📤 PR · 📋 summary`) and close with a compact ledger:
 - Clickable `🔗 PR [#N](url)` line (`OPEN`/`DRAFT`, check rollup naming pending/failing checks, `MERGEABLE`/`CONFLICTS`).
-- Reviewed head SHA + range (per reviewer), per-round counts + triage breakdowns, `✅ qa` with revision/coverage and explicit `visual-test` status (clickable absolute path + count if ran, or `skipped (<reason>)`), risk note (nontrivial), scenario ledger link/table (scenario-sensitive), `result:` (`follow-up checked|converged locally|capped|blocked`), `--auto` assumptions, and `open for you` items.
+- Reviewed head SHA + range (per reviewer), per-round counts + triage breakdowns, `✅ qa` with revision/coverage and explicit `visual-test` status (clickable absolute path + count if ran, or `skipped (<reason>)`), risk note (nontrivial), scenario ledger link/table (scenario-sensitive), `result:` (`follow-up checked|reviewed|converged locally|capped|blocked`), `--auto` assumptions, and `open for you` items.
 - For nontrivial PRs with substantial screenshots, live output, or open calls, consider `/review-packet`.
