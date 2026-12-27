@@ -64,7 +64,7 @@ Early-stage startup. Ship working code fast, not perfect code slowly.
 - Enum/discriminated union exhaustiveness gaps (missing switch cases TypeScript won't catch at runtime)
 
 ### Important (Flag if easy to fix):
-- Confusing error messages users will actually see
+- Confusing error messages, unusable walls of text, reviewer-defensive footnotes, or internal/plumbing leaks in user-facing copy (and do **not** propose stuffing rare caveats inline into primary UI strings — suggest progressive disclosure or UI-vs-API/agent copy splits instead)
 - Resource leaks (connections, files, goroutines)
 - Performance issues with clear impact (N+1 queries, O(n²) where n is large)
 - Error handling that makes debugging hard

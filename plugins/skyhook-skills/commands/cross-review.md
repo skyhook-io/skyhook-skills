@@ -48,13 +48,16 @@ SCRIPT="$(ls -t ~/.claude/plugins/cache/openai-codex/codex/*/scripts/codex-compa
 node "$SCRIPT" review --base <ref> --model "<model>"    # or: adversarial-review --base <ref> --model "<model>" "focus…"
 ```
 - Always pass `--model` with the resolved model, so the review runs on the
-  latest Sol even when `~/.codex/config.toml` defaults to something lighter.
+  latest Astra even when `~/.codex/config.toml` defaults to something lighter.
   Reasoning effort still comes from the codex config (the companion has no
-  `--effort` on reviews); `high`+ is recommended for review depth.
+  `--effort` on reviews); `high`+ is recommended for review depth. For
+  user-visible changes, include copy usability (flag walls of text, reviewer
+  footnotes, or internal leaks; suggest progressive disclosure rather than
+  inline caveats) in the `adversarial-review` focus.
 
 **cursor** — via the Cursor CLI, pinned to the resolved model:
 ```bash
-cursor-agent -p "You are doing a READ-ONLY code review. Inspect <SCOPE> (e.g. run 'git diff main...HEAD'), read the changed files, and report findings. FIRST judge whether this is the right thing to build and the design/approach is sound (a clean implementation of the wrong thing is still wrong); THEN correctness bugs, security, silent failures, races, logic errors, breaking API. For each: severity, file:line, what breaks, concrete fix. Do NOT modify files, do NOT commit. Concise numbered list." \
+cursor-agent -p "You are doing a READ-ONLY code review. Inspect <SCOPE> (e.g. run 'git diff main...HEAD'), read the changed files, and report findings. FIRST judge whether this is the right thing to build and the design/approach is sound (a clean implementation of the wrong thing is still wrong); THEN correctness bugs, security, silent failures, races, logic errors, breaking API, and user-facing copy usability (flag walls of text, reviewer-footnote prose, or internal leaks — suggest progressive disclosure or separate agent/API copy rather than stuffing rare caveats inline into primary UI text). For each: severity, file:line, what breaks, concrete fix. Do NOT modify files, do NOT commit. Concise numbered list." \
   --output-format text --model "<model>" --force
 ```
 - Cursor default model: **`gpt-5.6-high`**. For a genuine second opinion when
@@ -71,7 +74,7 @@ cursor-agent -p "You are doing a READ-ONLY code review. Inspect <SCOPE> (e.g. ru
 **agy (Antigravity CLI — only when explicitly requested)** — pinned to the
 resolved model (default **`gemini-4-neon-high`**):
 ```bash
-agy -p "You are doing a READ-ONLY code review. Do NOT modify files, do NOT run builds or tests, do NOT commit. Use git to inspect <SCOPE> (e.g. 'git diff main...HEAD'), read the changed files, and report findings. FIRST judge whether this is the right thing to build and the design/approach is sound (a clean implementation of the wrong thing is still wrong); THEN correctness bugs, security, silent failures, races, logic errors, breaking API. For each: severity, file:line, what breaks, concrete fix. Concise numbered list." \
+agy -p "You are doing a READ-ONLY code review. Do NOT modify files, do NOT run builds or tests, do NOT commit. Use git to inspect <SCOPE> (e.g. 'git diff main...HEAD'), read the changed files, and report findings. FIRST judge whether this is the right thing to build and the design/approach is sound (a clean implementation of the wrong thing is still wrong); THEN correctness bugs, security, silent failures, races, logic errors, breaking API, and user-facing copy usability (flag walls of text, reviewer-footnote prose, or internal leaks — suggest progressive disclosure or separate agent/API copy rather than stuffing rare caveats inline into primary UI text). For each: severity, file:line, what breaks, concrete fix. Concise numbered list." \
   --model "<model>" --sandbox --settings '{"toolPermission":"proceed-in-sandbox","enableTerminalSandbox":true}' --disable-slash-commands --output-format text --print-timeout 10m
 ```
 - Only use `agy` when explicitly asked (`agy` / `gemini` directive,

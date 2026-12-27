@@ -104,8 +104,9 @@ and prepare local-only output unless publication is already authorized.
   coding until the user approves direction and resolves the open questions.
 - **`--auto`:** resolve **Needs-input** with your best judgment, **record each
   call in `NOTES.md`** (Assumptions/Decisions), and proceed — *unless* a decision
-  hits the autonomy ceiling (prod/deploy/data migrations · external publish/money
-  · security/auth/secrets · breaking public API or destructive file ops), in
+  hits the autonomy ceiling (prod deploys or any deploy outside a designated
+  permitted test env · data migrations · external publish/money ·
+  security/auth/secrets · breaking public API or destructive file ops), in
   which case stop and ask regardless of mode.
 
 ## Progress output + summary (make it scannable)

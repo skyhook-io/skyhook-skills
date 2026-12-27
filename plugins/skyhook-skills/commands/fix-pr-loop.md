@@ -180,7 +180,7 @@ Apply `/fix-pr` priority buckets:
 - Quick Wins: typos, unused imports, formatting, trivial naming confusion.
 - Deprioritized: generic test coverage asks, theoretical concerns, speculative refactors.
 
-Then apply `/triage-findings` validity checks:
+Then apply `/triage-findings` validity checks and Fix Evaluation (including protecting primary UI copy from edge-case bloat):
 
 - Read the referenced code.
 - Confirm the reviewer’s claim matches the actual code.

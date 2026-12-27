@@ -30,6 +30,7 @@ For each issue, work through this checklist:
 - If valid, what's the right fix?
 - Is the suggested fix appropriate, or is there a better approach?
 - Does fixing this introduce other issues or unnecessary complexity?
+- Follow `/triage-findings` Fix Evaluation rules (weigh narrowing alongside guarding, and protect primary UI copy from edge-case bloat — never fix a rare caveat by appending a disclaimer paragraph onto primary UI text).
 
 ## Step 3: Produce Triage Summary
 

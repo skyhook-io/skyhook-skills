@@ -39,8 +39,9 @@ cross-review, triage, iterate, gate). **Codex translations:**
   stated reason. Cap at 2 cross-review cycles.
 - **Gate:** default mode **stops for sign-off** before coding; `--auto` resolves
   Needs-input with best judgment, logs each call to `NOTES.md`, and proceeds —
-  except a ceiling decision (prod/deploy/data-migrations · external-publish/money
-  · security/auth/secrets · breaking-API/destructive-file-ops) stops regardless.
+  except a ceiling decision (prod deploys outside a permitted test env ·
+  data-migrations · external-publish/money · security/auth/secrets ·
+  breaking-API/destructive-file-ops) stops regardless.
 
 Narrate phases with the glyph-tagged banners and close with the short summary
 ledger defined in the canonical file. When invoked by the **autodev** skill, the

@@ -16,10 +16,12 @@ one run. The whole point is one command, not six. Pause **only** where the mode
 below says to — otherwise keep going.
 
 **"The chain ran" is not "done."** A run finishes when the PR meets the
-[Definition of done](#definition-of-done) on its final head — or when you hand
-back with every unmet item named. If the user's obvious next question ("does
-this pass `/product-review`?", "any open PR comments?") would expose a gap, you
-stopped early.
+[Definition of done](#definition-of-done) — including every triggered gate in
+the [Rigor escalation matrix](#rigor-escalation-matrix) — on its **final head**,
+or when you hand back with every unmet item named. If the user's obvious next
+question ("did we live-test every new scenario?", "did all reviewers sign off on
+the final head?", "did we run interface-scorecard / devils-advocate /
+product-review?") would get a "well actually no…", you stopped early.
 
 ## Modes
 - **Default (collaborative):** make progress autonomously, but **stop and ask**
@@ -31,7 +33,7 @@ stopped early.
   end. The plan gate is **skipped** (assumptions logged instead).
 
   **Hard ceiling — always stop and ask, even in `--auto`:**
-  1. Prod / deploy / DB schema or data migrations
+  1. Prod deploys (or any deploy outside a designated, permitted non-prod test env) / DB schema or data migrations
   2. External publish or money (npm publish, emails, public-facing, billing, spend).
      An approval request in the team's own approvals channel (`/request-approval`)
      is internal and does not count.
@@ -40,10 +42,10 @@ stopped early.
      overwriting files not created in this run
 
 ## Caller directives & per-step judgment
-The chain is **defaults applied with judgment, not a fixed sequence** — decide
-which phases are warranted: Does this need a full plan loop or is it small enough
-to implement directly? Cross-review, or self-review enough? PR now, or more work
-first? Skip what doesn't fit.
+Phases are **defaults applied with judgment** — skip planning on a trivial fix,
+or stop locally with `no PR`. Judgment scales *phases*, not triggered
+[escalation gates](#rigor-escalation-matrix): once a gate's trigger matches the
+actual change, run it unless the caller explicitly waives it below.
 
 **Honor free-text steering in the invocation as an override** — caller intent wins:
 - `consult codex` / `consult cursor` / `cross-review` (or `consult agy` /
@@ -53,71 +55,72 @@ first? Skip what doesn't fit.
   straight to implement (small tasks).
 - `no PR` / `local only` → stop before opening a PR; `don't converge` → skip the
   reactive bot loop.
-- `thorough` / `deep` vs `quick` → scale ceremony; `focus on <area>` → scope it.
+- `thorough` / `deep` vs `quick` → scale ceremony (`quick` may waive escalation
+  gates — mark them `n/a (waived: quick)`); `focus on <area>` → scope it.
+- `skip scorecard` / `skip devils-advocate` / `single reviewer` → waive a
+  specific escalation gate (`n/a (waived: <directive>)`).
 - `approval now` / `approval 1h` / `approval 1d` → the urgency for
   `/request-approval`; `no approval request` → don't post one.
 
 Generalize — read the directive and adjust which phases run and how.
 
+## Rigor escalation matrix (triggers, not optional extras)
+Don't burden trivial changes with ceremony — and **don't skip high-leverage
+gates on substantial changes**. Evaluate every row against the actual change
+and account for each in the Done Audit: `✓` (ran + verdict), `n/a` (trigger did
+not apply, or `n/a (waived: <directive>)`), `⏸` (blocked *only* on a named user
+decision or missing environment/access grant), or `✗` (triggered and not run —
+never `done` or `waiting on you`):
+
+| Trigger (actual change shape) | Required gate | Re-run / staleness rule | Valid `n/a` bar |
+|---|---|---|---|
+| **User-visible surface** (UI, copy, CLI output, errors, diagnostics, workflows) | `/product-review` (incl. §4 comprehension & operator copy) | Re-check changed surfaces/copy *after* `/fix-pr-loop` bot fixes | Pure internal refactor with zero user-visible output |
+| **Permanent interface** (new or changed wire schema, REST/tool contract, public package API, or enum/code set) | `/interface-scorecard` (independent 2-model score when first shipping or broadly changed; small additive changes may use delta-only or `self only`) | Valid until the interface changes; then re-score only the delta | Internal types with no consumers outside the package |
+| **Large, architectural, or multi-PR design** | `/devils-advocate` (adversarial slice review at design or pre-merge architecture stage) | Valid until the design/architecture changes | Localized change within an existing design |
+| **High-blast-radius or multi-PR implementation** | **Multi-reviewer sign-off**: a fresh-context same-family reviewer (clean subagent/session of your own family) + the configured cross-model reviewer (`agy` remains opt-in when driving from Claude/Codex), both full-scope | Always covers the **final head SHA**; sign-off = zero untriaged findings and zero open Fix verdicts | Single-PR change with localized blast radius (standard single cross-review suffices) |
+| **Observable new/changed runtime behavior, integration/cluster path, or UI state** | **Real live / end-to-end proof** covering *every* new or changed scenario — exercise locally or in a designated non-prod test env (named by user or repo docs), creating missing fixtures there and tearing them down afterward (or listing retained fixtures) | Re-verify affected scenarios if their code changes; retain valid proof for unchanged paths | Pure compile-time/doc/refactor change (if the real surface can't be exercised locally *or* in a designated test env, mark DoD #4 `⏸` and ask — never `✓`) |
+
 ## The chain
 
-1. **Frame & size.** Restate the task. If it's **trivial**, skip planning — go
-   straight to a light `/review-loop` and finish. Scale ceremony to the work;
-   don't over-orchestrate a small change.
-2. **Plan** — run `/plan-loop` (pass `--auto` through). Default: it gates for
-   sign-off; `--auto`: it logs assumptions and proceeds. Ceiling decisions stop
-   regardless.
-3. **Implement.** Build per the approved/assumed plan. Make progress; stop on
-   genuine decisions (default) or decide-and-log within the ceiling (`--auto`).
-   If you hand pieces to workers (subagents, `codex exec`), follow
-   [Delegating to workers](#delegating-to-workers).
-4. **Review** — run `/review-loop` (pass `--auto`): self + cross-model review →
-   skeptic-triage → fix, looping until clean. Never auto-accepts a reviewer.
-   For scenario-sensitive changes — user-facing copy, diagnostics/remediation,
-   detector precision, error classification, permissions/security posture, or UI
-   states — require the review-loop scenario ledger before treating the PR as
-   reviewed: scenario, expected final behavior/copy, source-of-truth evidence,
-   self-review verdict, cross-review status, test/live proof, and open decision.
-   Cross-review status can be `skipped: <reason>` when the cross-model pass was
-   intentionally skipped. "Review loop ran" is not enough.
-   For **user-visible changes** (UI, copy, CLI output, errors, diagnostics,
-   workflows), **run `/product-review` here, before opening the PR**, and triage
-   its findings like any other reviewer's. It is part of the Definition of done,
-   not an optional extra: if the surface changes after it ran, re-check the
-   changed parts before calling the PR done. Scale it to the change: a wording
-   fix or single-state change gets a focused pass on the affected copy, journey,
-   and states, not the full journey ranking. Run `/visual-test` when the rendered
-   result is worth capturing. Don't open the PR blind to its own rendered result
-   on a feature whose value *is* the UI. Non-user-visible work records
-   `product-review: n/a (<why>)`.
-5. **PR** — verify with the repo's `/qa` (type-check/tests, and visual-test only
-   if a UI change warrants it; falls back to plain build/test detection if no
-   `/qa`). Skip if `/review-loop` just ran `/qa` green this round. Use the repo's
-   fast tier while iterating; when CI runs the full suite on push, don't repeat it
-   locally (see `/review-loop`'s fast-dev-loop rule). If green, open
-   the PR with `/pr`. Stop on failing checks. **Never merge.**
-6. **Converge** — run `/fix-pr-loop`: wait for Bugbot/CodeRabbit/AI reviewers,
-   triage each comment skeptically, fix the real ones, push, repeat until settled
-   or capped. Check CI as you go and act on failures, but don't wait for slow
-   checks while known work remains; full CI is waited on once, at the end.
-7. **Consider a review packet.** When the work would be hard for the reviewer to
-   judge from the PR alone — a large or multi-PR change, a rendered UI surface,
-   captured screenshots or live output worth showing, or open product calls you
-   are handing back — run `/review-packet`. It is a judgement call, not a step:
-   skip it for ordinary changes a diff explains on its own, and say you skipped it.
-8. **Done audit.** Check every item of the
-   [Definition of done](#definition-of-done) against the **final head SHA**,
-   with evidence. Fix any gap you can close yourself — that is more work in this
-   run, not a hand-back item — then push, let the reviewers settle, and
-   re-audit. Batch the audit's fixes into one push. Cap: 2 audit rounds; after
-   that, hand back as `not done` with the gaps named. Waiting for CI on the final
-   head is the audit's last step, after everything else is done.
-9. **Request approval.** When the audit result is `done` and the PR needs a
-   human approval to merge, run `/request-approval` to post it in the team's
-   approvals channel with an urgency level. A PR that is `waiting on you`,
-   `not done`, or `blocked` is not ready for a reviewer: don't post, and say so
-   in the hand-back. The command checks whether an approval is required, so
-   repos without branch protection skip this on their own.
+1. **Frame & size.** Restate the task and check which rows of the
+   [Rigor escalation matrix](#rigor-escalation-matrix) apply. If **trivial**,
+   skip planning and run a light `/review-loop`.
+2. **Plan** — run `/plan-loop` (pass `--auto` through). Default: gates for
+   sign-off; `--auto`: logs assumptions and proceeds. Ceiling decisions stop
+   regardless. For large/architectural designs, run `/devils-advocate` here
+   before locking in the implementation.
+3. **Implement.** Build per the approved/assumed plan. Follow
+   [Delegating to workers](#delegating-to-workers) when delegating.
+4. **Review & escalate** — run `/review-loop` (pass `--auto`): self +
+   cross-model review → skeptic-triage → fix, looping until clean.
+   - For scenario-sensitive changes (copy, diagnostics/remediation, detector
+     precision, error classification, permissions/security, UI states), build
+     the `/review-loop` scenario ledger.
+   - Run every triggered gate from the
+     [Rigor escalation matrix](#rigor-escalation-matrix): `/product-review`
+     (plus `/visual-test` when rendered UI warrants capture),
+     `/interface-scorecard`, `/devils-advocate`, and live end-to-end testing
+     with fixtures covering every new scenario.
+5. **PR** — verify with repo `/qa` (fast tier while iterating; full suite once
+   at the end, letting CI on the pushed head be that run). Stop on failing
+   checks. If green, open/update via `/pr`. **Never merge.**
+6. **Converge** — run `/fix-pr-loop`: wait for automated reviewers, triage
+   skeptically, fix real issues, push, repeat until settled or capped.
+7. **Consider a review packet.** Run `/review-packet` when a diff alone won't
+   let a human judge the change well (large/multi-PR work, rendered UI with
+   screenshots, live output, or open product calls); skip otherwise and say so.
+8. **Done audit (on the final head SHA).** Check every item of the
+   [Definition of done](#definition-of-done) and every row of the
+   [Rigor escalation matrix](#rigor-escalation-matrix) against the **final head**.
+   If Step 6 bot fixes pushed new commits, run full-scope final-head code review
+   (and re-check any escalation gates invalidated under the matrix staleness
+   rules — **don't carry stale pre-fix sign-offs forward**). Fix any gap you can
+   close yourself, batch into one push, let reviewers settle, and re-audit (cap:
+   2 audit rounds; after that, hand back as `not done` with the gaps named).
+   Waiting for CI on the final head is the last step.
+9. **Request approval.** When the audit is `done` and the PR requires human
+   approval, run `/request-approval`. Never post for `waiting on you`,
+   `not done`, or `blocked`.
 10. **Hand back.** Summarize: what was built, decisions made, **assumptions taken
    (`--auto`, from `NOTES.md`)**, reviewer verdicts (Fix/Skip with evidence),
    scenario ledgers for scenario-sensitive work, practical risk/blast radius plus
@@ -130,7 +133,8 @@ Generalize — read the directive and adjust which phases run and how.
 ## Definition of done
 A PR is **done** only when every item holds **on the final head SHA** — not on
 an earlier commit that later fixes changed. Mark each item `✓` with its evidence,
-`n/a` with a reason, `⏸` when it waits only on a named user decision, or `✗`.
+`n/a` with a reason, `⏸` when it waits only on a named user decision or missing
+access/environment grant, or `✗`.
 Any `✗` you can fix is work, not a report.
 Scale it to the task: for a trivial change most items are a one-line `✓` or
 `n/a`. With `no PR` / `local only`, items 7–9 are `n/a` and item 8's inventory
@@ -142,28 +146,33 @@ is skipped; say so.
    yourself — including one logged as an `--auto` assumption — is not `✓`: mark
    it `⏸` and name the deferral for the user to approve or reject. No stubs or
    unmentioned "phase 2".
-2. **The final code was reviewed.** `/review-loop` (self + cross-model when
-   nontrivial) covered the complete feature on the final head, including its
-   design and end-to-end behavior. Contextual fix checks help iteration; they
-   cannot replace the clean full-scope convergence review. Commits after that
-   review — bot fixes, audit fixes — need checks appropriate to their delta
-   during iteration, followed by a clean full-scope review of the final head
-   before declaring the PR done.
-3. **User-visible work passes `/product-review`** on its final state, with its
-   findings triaged (Fix/Skip with evidence). Scenario-sensitive work also has
-   its scenario ledger complete. Another review standing in for it (a
-   devil's-advocate product slice, a code review) does not count: run
-   `/product-review` on the final screens, or mark this item ✗.
-4. **It works when used, not just when tested.** Exercise the change through
-   the surface a user or operator touches (UI, CLI, API, generated output) and
-   probe for fake success: vary the input, refresh or re-run to confirm it
-   persisted, try empty and error states, and confirm each action does real work
-   rather than showing a success message. Record what you ran and saw. When the
-   surface can't be exercised locally, say so and name the missing proof.
-   Equality with the previous release proves only that old paths didn't
-   regress; exercise each *new* path in its non-default states too (narrowed
-   scope, a selection, refresh, cancel mid-flight, a shared link, a second
-   user).
+2. **The final code was reviewed and signed off.** `/review-loop` (self +
+   cross-model when nontrivial) covered the full scope on the **final head**
+   after all bot/audit fixes. When triggered by the escalation matrix,
+   `/devils-advocate` (valid while design holds), `/interface-scorecard` (valid
+   while interface holds; re-score deltas), and multi-reviewer sign-off (fresh
+   context same-family + configured cross-model on the final head, zero
+   untriaged findings or open Fix verdicts) are complete.
+3. **User-visible work passes `/product-review`** (including §4 comprehension
+   and operator copy) on its final surfaces — re-checked on changed copy/UI
+   *after* `/fix-pr-loop` bot fixes so fix rounds don't leave walls of text,
+   reviewer footnotes, internal jargon, or raw internal codes behind.
+   Scenario-sensitive work has its scenario ledger complete. A code review or
+   devil's-advocate slice does **not** substitute for `/product-review`.
+4. **It works when used — live-tested across every new scenario.** Exercise the
+   real surface a user/operator touches (UI, CLI, API, designated non-prod
+   test cluster/env) across **every** new or changed path, probing for fake
+   success: vary input, refresh/re-run to confirm persistence, confirm actions
+   do real work rather than showing a success message, and test non-default
+   states (empty, error, narrowed scope, cancel mid-flight, shared link, second
+   user where applicable). **If live fixtures don't exist yet in a designated
+   non-prod test environment named by the user or repo docs, create them**
+   (deploying a branch build only to that test env if the repo/user permits —
+   prod deploys remain behind the hard ceiling), then tear them down or list
+   any retained fixtures in the hand-back. Record what you ran and observed. If
+   the real surface cannot be exercised locally *or* in a designated test env,
+   mark this item `⏸` (asking for access/direction); if you simply skipped live
+   testing, mark `✗` — **never `✓`**.
 5. **Tests and docs follow the change.** Bug fixes have a regression test where
    one fits; new behavior is covered at a meaningful seam; user-visible changes
    update the relevant docs, README, config reference, or help text.
@@ -194,12 +203,19 @@ is skipped; say so.
     check" may stay as a limit. Disclosing a wrong answer doesn't make it
     acceptable.
 
-**Honest-answer test.** Before declaring done, answer the questions the user is
-likely to ask next, with evidence: *Does this pass `/product-review`? Are there
-open PR comments? Would a fresh, context-free review of the final head find
-anything (for multi-PR or large work, run one rather than guessing)? Is every
-part of what I asked done? Is CI green on the last commit? Does it actually work
-when I use it?* "Probably" or "I think so" is a `✗`: go find out.
+**Honest-answer test.** Before declaring `done`, answer the questions the user
+would ask next, with concrete evidence on the final head:
+- *Did every triggered escalation gate (`/product-review`, `/interface-scorecard`,
+  `/devils-advocate`, multi-reviewer sign-off) run and stay fresh for the final
+  head?*
+- *Was every new observable scenario actually live-tested (creating & cleaning
+  up test-env fixtures if needed), or did we lean on unit tests?*
+- *Did bot-fix rounds leave the UI copy clean and usable per `/product-review` §4?*
+- *Are CI green, PR threads closed, and every part of the ask delivered?*
+
+Any "probably", "mostly", or unwaived skipped gate is `✗` (`not done` — go close
+it). Use `⏸` (`waiting on you`) **only** when a named user decision or missing
+access/environment grant blocks progress — never to soften a skipped gate.
 
 **Result states** (for the run summary's result line):
 - `done` — every item `✓` or `n/a`.
@@ -229,93 +245,39 @@ subagent or `codex exec`), you stay responsible for the result:
   subagents). A worker that keeps looping can overwrite your fixes.
 
 ## Optional tools — use when warranted
-Beyond the chain's phases, reach for these when they would change a decision,
-not by default:
+Beyond the escalation matrix, reach for these when they would materially change
+a decision:
 
-- **`/competitive-research`** — when a design, UX, or implementation choice
-  depends on how comparable products handle it: a new surface, an unfamiliar
-  domain, a convention you'd otherwise guess at, or a positioning question.
-  Scope it to the specific decision. It fits at planning, but also mid-run when
-  a question comes up that planning didn't anticipate. Skip it for
-  well-understood, mechanical, or internal-pattern work. If it ran, note what it
-  changed in the hand-back.
+- **`/competitive-research`** — when a design, UX, or positioning choice depends
+  on how comparable products actually behave (primary source/docs/UX evidence).
+  Skip for well-understood or internal-pattern work.
+- **`/agent-read-test`** *(if installed)* — when an output's primary readers are
+  AI agents and its clarity, schema spelling, or length is genuinely in doubt
+  (measure instead of arguing).
 
-## Cross-cutting rules (inherited, restated)
-- **Triage every reviewer — self, Codex, bots — skeptically. Never auto-accept;
-  cite evidence on Skips.** Don't ping-pong with reviewers (`/simple`'s rule).
-- **Review at altitude before details.** At the plan gate and every review pass,
-  judge whether this is the right thing to build and well-designed (approach,
-  architecture, UI layout, user journey) — not just whether the code is correct.
-  A clean implementation of the wrong thing is still wrong: surface intent/design
-  problems to the user instead of optimizing within a design that shouldn't ship.
-- **Assess risk / blast radius proportionally.** For nontrivial changes, identify
-  affected surfaces, likely failure modes, mitigation/test proof, and residual
-  risk. A low-risk copy/test-only change can be one sentence; behavior, UI,
-  auth/security, data, or diagnosis/remediation changes need explicit coverage.
-- **Cross-review only when nontrivial.** Agents are smart about tools — be smart
-  about when to spend a reviewer.
-- **Every loop caps and reports at the cap.** Never loop silently; never proceed
-  silently past a blocker — surface it.
-- **Never pass a gate by gaming it.** The same rule applies to you as to workers:
-  no weakening or skipping tests, no loosening thresholds, no lint suppressions,
-  no editing snapshots, baselines, or golden files to hide a failure, no
-  resolving a PR thread you didn't address. Updating an expectation because the
-  behavior intentionally changed is fine: say so in the PR and review that diff
-  like code. When a gate can't be met honestly, stop and report it.
-- **Changes you didn't make belong to someone else.** Unexpected edits in the
-  tree come from the user or another agent: don't revert or stage them; work
-  around them in your own scope, and stop and ask if they conflict.
-- **Never** merge, deploy, push to `main`, hard-`--force`, or stage unrelated
-  files. PRs are fine; shipping is the user's call.
+## Cross-cutting rules (summary — details live in each sub-command)
+- **Triage every reviewer skeptically; never auto-accept; cite evidence on Skips.**
+- **Review at altitude before details** — raise wrong-thing / wrong-design / UX
+  problems first, and **prefer usable UI/UX/copy over technically exhaustive
+  prose** (with an accuracy and safety floor).
+- **Assess risk / blast radius proportionally** (one line for trivial edits;
+  affected surfaces, failure modes, and proof for nontrivial changes).
+- **Every loop caps and reports; never pass a gate by gaming it:** no weakening
+  or skipping tests, no loosening thresholds, no lint suppressions, no editing
+  snapshots, baselines, or golden files to hide a failure, and no resolving a
+  PR thread you didn't address. Updating an expectation because behavior
+  intentionally changed is fine: state it in the PR and review that diff like
+  code. If a gate can't be met honestly, stop and report it.
+- **Never** touch someone else's unexpected edits, merge, deploy to prod (only
+  designated non-prod test envs when permitted for live verification), push to
+  `main`, hard-`--force`, or stage unrelated files.
 
-## Progress output + run summary (narrate the autopilot)
-Make the run scannable: announce each phase with a header line carrying its
-headline number inline — same greppable glyph set every run: 🔭 scope · 🧭 plan ·
-🤝 plan cross-review · 🔎 self-review · 🔵 Codex review · 🟣 Claude review ·
-⚖️ triage · 🔧 fix · ✅ qa · 📤 PR · 🤖 converge/bots · 🏁 done audit ·
-🙋 approval · 📋 summary
-(e.g. `### ⚖️ TRIAGE · 5 fix · 7 skip · 1 discuss`).
-
-Close the **Hand back** step with one run-summary ledger spanning the whole chain, so the user
-can audit the autopilot at a glance:
-
-```
-📋 autodev · <branch>
- 🔗 PR [#910](https://github.com/your-org/your-repo/pull/910) · OPEN · checks 5 ✓ · 1 pending (Backend) · mergeable
- 🧭 plan          settled in 2 cycles · 🤝 codex 4 raised → 2 folded · 2 rejected · gate: approved
- 🔧 implement     <n> files · <one-line what was built>
- review · round 1   🔎 self 4 · 🟣 claude 6m · 9 → ⚖️ 7 fix · 6 skip · 1 discuss → 🔧 5 applied
- review · round 2   clean
- ✅ qa            tsc ✓ · test ✓ · visual-test skipped
- 📤 PR            #<n> opened
- 🤖 converge      bugbot 4 → ⚖️ 3 fix · 1 skip → 🔧 3 applied · pushed · CI ✓
- 🏁 done audit    8 ✓ · 1 n/a · 1 ⏸ · 0 ✗ · threads 0 open · product-review ✓ · head a1b2c3d
- 🙋 approval      not posted (waiting on you)
- result: waiting on you · plan 2 cycles · review 2 rounds · 11 fixed · 7 skipped · 1 open
- assumptions (--auto):
-   • <decision you made on your own + why>
- open for you:
-   • [discuss] <question needing your call>
-```
-
-Always include the **triage breakdowns** (your skepticism signal), the **done
-audit** line, the **result line** (`done` · `waiting on you` · `not done` ·
-`blocked`), **assumptions** (in `--auto`), and **open items**. Any `✗` in the
-audit must appear under open items with what is missing, and every `⏸` with
-the decision it needs. The **`🙋 approval` line** says one of: posted (level and
-channel), not required, not posted with the reason, or the line handed to the
-user to post. Durations only where
-they matter (cross-review, CI waits). **The `✅ qa` line must state visual-test
-explicitly** — ran ⇒ link the screenshot directory as an **absolute path** (or
-`file://`, not relative/`~`, so it linkifies); skipped ⇒ `visual-test: skipped
-(<reason>)`. **Likewise state `product-review` status** for UI/product-facing work
-(ran ⇒ key verdicts; skipped ⇒ why). Never leave either ambiguous — a silent skip
-is the bug.
-
-**When a PR is open, lead with a clickable `🔗 PR` line** — render the number as a
-**markdown link** `PR [#910](url)` (clean clickable "#910" in the Claude/Codex
-markdown TUI; bare absolute URL is the plain-terminal fallback), plus state
-(`OPEN`/`DRAFT`), checks rollup (counts + names of any pending/failing), and
-mergeable/`CONFLICTS` (`gh pr view <n> --json
-url,state,isDraft,mergeable,statusCheckRollup`). If checks are still running, say
-`CI pending` on the result line and keep the link visible.
+## Progress output + run summary
+Narrate phase transitions concisely (🔭 scope · 🧭 plan · 🤝 cross-review ·
+🔎 self-review · 🔵 Codex · 🟣 Claude · ⚖️ triage · 🔧 fix · ✅ qa · 📤 PR ·
+🤖 converge · 🏁 audit · 🙋 approval · 📋 summary) and close **Hand back** with
+a scannable ledger containing:
+- Clickable `🔗 PR [#N](url)` line (`OPEN`/`DRAFT`, check rollup with pending/failing names, `MERGEABLE`/`CONFLICTS`).
+- Phase counts + triage breakdowns (`N fix · M skip · K discuss`), final reviewed head SHA, and `✅ qa` with explicit `visual-test` and live-testing status (absolute path if captured, fixtures cleaned up or retained, or explicit reason if skipped).
+- Explicit **Escalation gates** line (`product-review`, `interface-scorecard`, `devils-advocate`, `reviewers`, `live-test` — each `✓`, `n/a (<why or waived>)`, `⏸`, or `✗`).
+- `🏁 done audit` rollup, `🙋 approval` status, `result:` (`done` · `waiting on you` · `not done` · `blocked`), `--auto` assumptions, and `open for you` items.

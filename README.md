@@ -7,12 +7,14 @@ Built by [Skyhook](https://skyhook.io) for building [Radar](https://github.com/s
 ## What you get
 
 **The loop**
-- **`/autodev [--auto] <task>`** — full autopilot: plan → implement → review → PR → converge, end-to-end, stopping only at real decisions. Default mode gates on the plan before coding; `--auto` makes product calls itself (logging assumptions) and stops only for an irreversible-action ceiling. A run ends with a **done audit** against an explicit definition of done on the PR's final commit — ask fully delivered, final code reviewed, `/product-review` passed for user-visible work, exercised as a user, CI green, zero unaddressed PR comments — and reports `done`, `waiting on you`, `not done`, or `blocked`.
+- **`/autodev [--auto] <task>`** — full autopilot: plan → implement → review → PR → converge, end-to-end, stopping only at real decisions. Default mode gates on the plan before coding; `--auto` makes product calls itself (logging assumptions) and stops only for an irreversible-action ceiling. Uses a **Rigor Escalation Matrix** so substantial work automatically triggers `/product-review` (re-checked after bot fixes), `/interface-scorecard`, `/devils-advocate`, multi-reviewer final-head sign-off, and live-fixture testing in designated non-prod test environments. Ends with a **done audit** on the final commit and reports `done`, `waiting on you`, `not done`, or `blocked`.
 - **`/plan-loop`** — draft a plan, cross-review it with the *other* model, triage the critique skeptically, iterate, gate.
 - **`/review-loop`** — proactively review the current code (self + cross-model), triage, fix, update the PR — loop until clean.
 
 **Review & critique** (three altitudes — *right thing* → *earning its keep* → *correct*)
-- **`/product-review`** — questions *what* to build and *how* users perceive it: premise, top user journeys (ranked 0–10), UX shape, comprehension, states, AI-slop. Borrows forcing-function patterns from [gstack](https://github.com/garrytan/gstack) and [OneRedOak](https://github.com/OneRedOak/claude-code-workflows) + a journey-ranking + non-expert-comprehension lens.
+- **`/product-review`** — questions *what* to build and *how* users perceive it: premise, top user journeys (ranked 0–10), UX shape, comprehension & operator-copy usability (progressive disclosure, zero reviewer-footnote prose or internal leaks), states, AI-slop. Borrows forcing-function patterns from [gstack](https://github.com/garrytan/gstack) and [OneRedOak](https://github.com/OneRedOak/claude-code-workflows) + a journey-ranking + non-expert-comprehension lens.
+- **`/devils-advocate`** — adversarial design review: fans out skeptical cross-model slice reviewers to attack a large design or multi-PR change, then triages every report against real code and docs.
+- **`/interface-scorecard`** — scores every type, field, JSON key, enum value, exported function, and parameter on need, name, and doc — independently by two models — before a wire or public API contract becomes permanent.
 - **`/review`**, **`/simple`** (anti-over-engineering), **`/triage-findings`**, **`/fix-findings`**.
 
 **External contributions**
@@ -83,9 +85,9 @@ not create two copies.
 
 The Claude plugin exposes the full command catalog. Codex and Cursor expose the
 companion entry points `autodev`, `plan-loop`, `review-loop`, `product-review`,
-`claude-review`, `competitive-research`, `review-packet`, `handoff`,
-`external-pr-review`, `external-issue-triage`, `retro`, `gpra`, and `diagram`; those skills use the shared
-canonical commands internally.
+`devils-advocate`, `interface-scorecard`, `claude-review`, `competitive-research`,
+`review-packet`, `handoff`, `external-pr-review`, `external-issue-triage`, `retro`,
+`gpra`, and `diagram`; those skills use the shared canonical commands internally.
 
 | Agent | Distribution | Invoke a skill |
 |---|---|---|
@@ -214,7 +216,7 @@ No `/qa`? The loops fall back to plain build/test detection.
   - **codex** — needs the official [`codex` plugin](https://github.com/openai/codex-plugin-cc) (`/plugin marketplace add openai/codex-plugin-cc`); defaults to `gpt-6.3-astra`, the latest Astra tier (do not use Sol).
   - **cursor** — needs the [Cursor CLI](https://cursor.com) (`cursor-agent`) logged in, or `CURSOR_API_KEY` set; defaults to the `gpt-5.6-high` model. For a genuine second opinion when driving from Claude, keep it on a non-Claude model.
   - **agy** *(opt-in — only when explicitly requested)* — needs the [Antigravity CLI](https://antigravity.google) (`agy`) authenticated interactively; defaults to `gemini-4-neon-high`.
-- **Default models:** Claude → Codex calls pin `gpt-6.3-astra` (Astra 6.3, not Sol); Codex → Claude calls pin `--model opus`, a moving alias that always resolves to the latest Opus (currently Opus 5.6 / `claude-opus-5-6`); opt-in `agy` calls pin `gemini-4-neon-high`. Codex has no moving alias for Astra, so when a newer Astra ships, bump the id in `commands/cross-review.md`, `commands/codex-review.md`, `commands/plan-loop.md`, `antigravity/skills/*/SKILL.md`, and here (`grep -rn gpt-6.3-astra`).
+- **Default models:** Claude → Codex calls pin `gpt-6.3-astra` (Astra 6.3, not Sol); Codex → Claude calls pin `--model opus`, a moving alias that always resolves to the latest Opus (currently Opus 5.6 / `claude-opus-5-6`); opt-in `agy` calls pin `gemini-4-neon-high`. Codex has no moving alias for Astra, so when a newer Astra ships, bump the id in `commands/cross-review.md`, `commands/codex-review.md`, `commands/plan-loop.md`, `commands/devils-advocate.md`, `commands/interface-scorecard.md`, `antigravity/skills/*/SKILL.md`, and here (`grep -rn gpt-6.3-astra`).
 - **Codex → Claude** (the `claude-review` Codex skill) needs the `claude` CLI. On macOS, run it un-sandboxed so it can read Keychain auth, and (if Codex's guardian blocks the export) add a narrow `[auto_review]` allowance in `~/.codex/config.toml`. Long reviews should use streamed JSON and the final `result` field; plain `claude -p` can look idle while it is still reading/thinking.
 - **`/review --deep`** uses the [`pr-review-toolkit`](https://github.com/anthropics/claude-plugins-official) plugin if installed (optional).
 

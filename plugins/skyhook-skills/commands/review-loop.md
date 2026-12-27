@@ -25,7 +25,8 @@ This command **composes** existing procedures — it does not re-implement them:
 - **Default (collaborative):** stop and ask on anything triage marks **Discuss**
   — product/UX calls, ambiguous intent, architecture forks.
 - **`--auto`:** decide those within reason and log the call; only hard-stop for
-  the autonomy ceiling (prod/deploy/data migrations · external publish/money ·
+  the autonomy ceiling (prod deploys or any deploy outside a designated
+  permitted test env · data migrations · external publish/money ·
   security/auth/secrets · breaking public API or deleting files you didn't
   create). You review at the end.
 
@@ -136,7 +137,11 @@ Each round:
      behavior/copy, evidence source, self-review verdict, cross-review status,
      tests/proof, and open decision. Cross-review status is either the verdict or
      `skipped: <reason>` when the cross-model pass was intentionally skipped. A
-     blanket "review loop ran" is invalid for these PRs.
+     blanket "review loop ran" is invalid for these PRs. **Keep copy usable:**
+     the ledger verifies accurate behavior and concise operator copy — never
+     satisfy rare-scenario rows by concatenating every scenario's disclaimer
+     into one primary UI string (use progressive disclosure or separate
+     UI-vs-API/agent copy).
 3. **Triage skeptically** — pool every finding (self, `/simple`, Codex) and apply
    `/triage-findings`: read the real code at each `file:line`, **never
    auto-accept**, cite evidence on every Skip. Surface reviewer-requested items

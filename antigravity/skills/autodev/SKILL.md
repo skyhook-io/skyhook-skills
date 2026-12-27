@@ -15,17 +15,17 @@ Full-pipeline autopilot adapted for Antigravity (`agy`).
 | `/review-loop` | the `review-loop` skill (`../review-loop/SKILL.md`) |
 | `/cross-review` | the `cross-review` skill (`../cross-review/SKILL.md`) — from Antigravity, cross-review with another model family (**Codex** or **Claude**; honor the user's directive, or ask which second model to use if unspecified) |
 | `/product-review` | the `product-review` skill (`../product-review/SKILL.md`) |
+| `/interface-scorecard` | the `interface-scorecard` skill (`../interface-scorecard/SKILL.md`) |
+| `/devils-advocate` | the `devils-advocate` skill (`../devils-advocate/SKILL.md`) |
 | `/competitive-research` | the `competitive-research` skill (`../competitive-research/SKILL.md`) |
 | `/qa` | read the repo's `.claude/commands/qa.md` and follow it (fast tier while iterating; full suite once at the end, and CI on the pushed head counts) |
 | `/pr` | follow `../../../plugins/skyhook-skills/commands/pr.md` via `git` + `gh` (relevant files only, `--force-with-lease`, re-derive body from final state) |
-| `/fix-pr-loop` | follow `../../../plugins/skyhook-skills/commands/fix-pr-loop.md` inline (full feedback inventory, skeptical triage, fix, push, close every thread) |
+| `/fix-pr-loop` | follow `../../../plugins/skyhook-skills/commands/fix-pr-loop.md` inline (full feedback inventory, skeptical triage, fix, push, close every bot thread — leave human and Discuss threads open) |
 | `/request-approval` | follow `../../../plugins/skyhook-skills/commands/request-approval.md` inline |
 | `/review-packet` | the `review-packet` skill (`../review-packet/SKILL.md`) |
 | `/review`, `/simple`, `/triage-findings`, `/fix-findings` | follow the corresponding canonical files under `../../../plugins/skyhook-skills/commands/` |
 
-**Non-negotiable invariants:**
-- Default mode gates on the plan before coding; `--auto` logs assumptions to `NOTES.md` and still stops for the autonomy ceiling.
-- Triage every reviewer skeptically; never auto-accept; cite evidence on skips. Cross-review only when nontrivial.
-- Run `/product-review` for user-visible changes before opening the PR, and build a scenario ledger for scenario-sensitive work.
-- Finish with the Definition of Done audit on the final head SHA, narrate phases with the canonical glyph banners, and close with the end-of-run summary ledger.
-- Never merge, deploy, push to `main`, hard-`--force`, or stage unrelated files.
+**Antigravity-specific reminders** (all canonical gates, Rigor Escalation Matrix, Definition of Done, ceiling, and honest-answer test come from `autodev.md`):
+- Evaluate every row of `autodev.md`'s Rigor Escalation Matrix (`product-review`, `interface-scorecard`, `devils-advocate`, multi-reviewer final-head sign-off, live-fixture testing) — an unrun triggered gate is `✗` (`not done`), never `✓`; use `⏸` only when a named user decision or missing access/env grant blocks it. For multi-reviewer sign-off from Antigravity, pair a fresh-context `self` subagent review with an external reviewer (**Codex** or **Claude**; or both when requested).
+- When running `claude -p` or `codex exec` for cross-review / scorecard / devil's advocate, run unsandboxed (`BypassSandbox: true`) for network/Keychain auth (never fall back to `ANTHROPIC_API_KEY`).
+- Never merge, deploy to prod, push to `main`, hard-`--force`, or stage unrelated files.
