@@ -140,8 +140,10 @@ short Markdown) serves the review faster:
 - **On updates:** re-derive from the final state instead of appending fix logs.
 - **Visual & layout check (HTML/hosted):** if a browser tool is available, open
   the rendered page to confirm offline loading, images, wide + narrow viewports,
-  and internal anchor links don't clip or break; if you can't open a browser,
-  note that gap plainly.
+  and internal anchor links don't clip or break; if you can't open a browser (or
+  the browser tool blocks local `file://` URLs), run a quick static check
+  (balanced HTML tags, zero external asset fetches, `node --check` on inline JS)
+  and note the browser-render gap plainly.
 - **Hand over:** link the file (clickable absolute path) or hosted URL, plus a
   2-line orientation (where to start and any open calls).
 
