@@ -57,7 +57,7 @@ shape **before** evaluating execution. Work these passes:
   - Missing consequences or ambiguous action labels (unclear what happens on click, hidden permission/scope requirements, vague errors that omit the next step).
   - Reviewer-defensive legalisms (`"does not establish / prove / guarantee"`), inline methodology essays, or rare edge-case/version caveats that belong behind a collapsed disclosure or **info popover** (not stuffed into primary copy or short control tooltips).
   - Internal/plumbing leaks in user-facing UI: agent/tool names, internal API flags or raw HTTP routes, third-person `"the caller"`, client/cache internals, or app-internal enum codes (keep standard domain-native terms users expect and search for as-is).
-  - Contradictory status/badge pairs; treat >~15-word control tooltips or >2 stacked full-width banners as warning signals to simplify, not rigid rules — judge by whether the target user can decide quickly and accurately.
+  - Contradictory status/badge pairs or >2 stacked full-width banners (warning signals to consolidate, not rigid rules). Keep always-visible primary copy scannable without imposing word-count caps, and don't strip helpful operational gotchas out of already-on-demand hover tooltips just to shorten them — judge by whether the target user can decide quickly and accurately.
 
 ### 5. States & robustness
 - Enumerate **loading / empty / error / partial / edge** explicitly. What does the
